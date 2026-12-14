@@ -202,7 +202,8 @@ body {
 /* المواعيد اللي فاتت والحجوزات الملغية بتظهر باهتة */
 .slot-past { opacity: 0.6; }
 .booking-cancelled td { color: var(--text-muted); }
-.booking-cancelled td:first-child { text-decoration: line-through; }
+/* مفيش شطب: الخط بيقطع الحروف العربية ويخلي الاسم مش مقروء، وشارة "ملغي" كفاية */
+.booking-cancelled td { opacity: .75; }
 
 .phone-link { color: inherit; text-decoration: none; unicode-bidi: isolate; }
 .phone-link:hover { color: var(--brand); text-decoration: underline; }
