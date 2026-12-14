@@ -7,6 +7,7 @@
 {% block content %}
 {% trans "Type your name here..." as name_placeholder %}
 {% trans "Example: 01000000000" as phone_placeholder %}
+{% trans "11 digits starting with 010, 011, 012 or 015" as phone_hint %}
 <div class="container">
     <div class="card form-card">
         <div class="card-header">
@@ -33,12 +34,16 @@
 
                 <div class="mb-3">
                     <label class="form-label fw-bold">{% trans "Full name:" %}</label>
-                    <input type="text" name="name" class="form-control" value="{{ form_data.name }}" required placeholder="{{ name_placeholder }}">
+                    <input type="text" name="name" class="form-control" value="{{ form_data.name }}" required maxlength="100"
+                           autocomplete="name" placeholder="{{ name_placeholder }}">
                 </div>
 
                 <div class="mb-4">
                     <label class="form-label fw-bold">{% trans "Mobile number:" %}</label>
-                    <input type="text" name="phone" class="form-control" value="{{ form_data.phone }}" required placeholder="{{ phone_placeholder }}">
+                    <input type="tel" name="phone" class="form-control" dir="ltr" value="{{ form_data.phone }}" required
+                           inputmode="numeric" maxlength="11" pattern="01[0125][0-9]{8}" autocomplete="tel"
+                           title="{{ phone_hint }}" placeholder="{{ phone_placeholder }}">
+                    <div class="form-text">{{ phone_hint }}</div>
                 </div>
 
                 <button type="submit" class="btn btn-success w-100 fs-5">{% trans "Confirm booking" %} ✅</button>

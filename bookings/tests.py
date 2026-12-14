@@ -406,3 +406,96 @@ class LayoutTests(BaseTestCase):
     def test_footer_on_every_page(self):
         for url in ['/', '/accounts/login/', '/book/coach/', f'/book/slot/{self.slot.id}/']:
             self.assertContains(self.client.get(url), 'site-footer', msg_prefix=url)
+
+
+class HomePageTests(BaseTestCase):
+
+    def test_home_lists_providers_from_database(self):
+        response = self.client.get('/')
+        self.assertContains(response, 'href="/book/coach/"')
+        self.assertNotContains(response, 'muhamed-coach')  # مفيش لينك مكتوب ثابت
+
+    def test_logged_in_user_redirected_from_login(self):
+        self.login()
+        response = self.client.get('/accounts/login/')
+        self.assertRedirects(response, '/dashboard/')
+
+
+class ServiceManagementTests(BaseTestCase):
+
+    def test_add_service(self):
+        self.login()
+        response = self.client.post('/dashboard/add-service/', {
+            'name': 'Online Session', 'name_ar': 'جلسة أونلاين', 'price': '200', 'duration_minutes': 45,
+        })
+        self.assertRedirects(response, '/dashboard/')
+        service = Service.objects.get(name='Online Session')
+        self.assertEqual(service.provider, self.provider)
+
+    def test_add_service_rejects_bad_values(self):
+        self.login()
+        response = self.client.post('/dashboard/add-service/', {
+            'name': '  ', 'price': '-5', 'duration_minutes': 1,
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'is-invalid')
+        self.assertEqual(Service.objects.count(), 1)
+
+    def test_add_service_requires_login(self):
+        response = self.client.get('/dashboard/add-service/')
+        self.assertEqual(response.status_code, 302)
+
+    def test_delete_unused_service(self):
+        extra = Service.objects.create(provider=self.provider, name='Extra', price=50)
+        self.login()
+        self.client.post(f'/dashboard/delete-service/{extra.id}/')
+        self.assertFalse(Service.objects.filter(id=extra.id).exists())
+
+    def test_service_with_bookings_not_deleted(self):
+        self.book()
+        self.login()
+        response = self.client.post(f'/dashboard/delete-service/{self.service.id}/', follow=True)
+        self.assertTrue(Service.objects.filter(id=self.service.id).exists())
+        self.assertContains(response, 'alert-danger')
+
+    def test_cannot_delete_other_providers_service(self):
+        other_user = User.objects.create_user('other', password='pass12345')
+        other = ServiceProvider.objects.create(user=other_user, business_name='Other', slug='other')
+        foreign = Service.objects.create(provider=other, name='Foreign', price=100)
+        self.login()
+        response = self.client.post(f'/dashboard/delete-service/{foreign.id}/')
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(Service.objects.filter(id=foreign.id).exists())
+
+
+class SlotDeleteTests(BaseTestCase):
+
+    def test_delete_free_slot(self):
+        self.login()
+        self.client.post(f'/dashboard/delete-slot/{self.slot.id}/')
+        self.assertFalse(TimeSlot.objects.filter(id=self.slot.id).exists())
+
+    def test_booked_slot_not_deleted(self):
+        self.book()
+        self.login()
+        self.client.post(f'/dashboard/delete-slot/{self.slot.id}/')
+        self.assertTrue(TimeSlot.objects.filter(id=self.slot.id).exists())
+
+    def test_slot_with_cancelled_history_not_deleted(self):
+        """الميعاد اللي عليه حجز ملغي مايتمسحش عشان السجل مايضيعش"""
+        self.book()
+        Booking.objects.get(slot=self.slot).cancel()
+        self.login()
+        self.client.post(f'/dashboard/delete-slot/{self.slot.id}/')
+        self.assertTrue(TimeSlot.objects.filter(id=self.slot.id).exists())
+
+    def test_delete_requires_post(self):
+        self.login()
+        self.client.get(f'/dashboard/delete-slot/{self.slot.id}/')
+        self.assertTrue(TimeSlot.objects.filter(id=self.slot.id).exists())
+
+    def test_dashboard_stats(self):
+        self.book()
+        self.login()
+        stats = self.client.get('/dashboard/').context['stats']
+        self.assertEqual(stats, {'confirmed': 1, 'available': 0, 'services': 1})

@@ -4,34 +4,76 @@
 {% block title %}{% trans "Dashboard" %} - {{ provider.display_name }}{% endblock %}
 
 {% block content %}
-{% trans "Are you sure you want to cancel this booking?" as confirm_msg %}
+{% trans "Are you sure you want to cancel this booking?" as confirm_cancel %}
+{% trans "Delete this appointment?" as confirm_delete_slot %}
+{% trans "Delete this service?" as confirm_delete_service %}
+{% trans "Copied!" as copied_text %}
 
 <div class="container">
 
     <h2 class="page-title">👋 {% trans "Dashboard" %} - {{ provider.display_name }}</h2>
 
+    <!-- إحصائيات سريعة -->
+    <div class="row g-3 mb-1">
+        <div class="col-4">
+            <div class="card stat-card">
+                <div class="stat-number">{{ stats.confirmed }}</div>
+                <div class="stat-label">{% trans "Confirmed bookings" %}</div>
+            </div>
+        </div>
+        <div class="col-4">
+            <div class="card stat-card">
+                <div class="stat-number">{{ stats.available }}</div>
+                <div class="stat-label">{% trans "Available appointments" %}</div>
+            </div>
+        </div>
+        <div class="col-4">
+            <div class="card stat-card">
+                <div class="stat-number">{{ stats.services }}</div>
+                <div class="stat-label">{% trans "Services" %}</div>
+            </div>
+        </div>
+    </div>
+
     <!-- رابط الحجز -->
     <div class="card p-3">
         <div class="fw-bold text-success mb-2">🔗 {% trans "Your booking link (send it to your clients):" %}</div>
-        <div class="d-flex gap-2 align-items-center flex-wrap">
+        <div class="d-flex gap-2 align-items-center">
             <input type="text" id="bookingLink" class="form-control" dir="ltr" readonly
                    value="{{ request.scheme }}://{{ request.get_host }}{% url 'provider_booking' provider.slug %}">
-            <button type="button" class="btn btn-success fw-bold" onclick="copyLink()">{% trans "Copy" %}</button>
+            <button type="button" id="copyBtn" class="btn btn-success fw-bold text-nowrap"
+                    data-copied="{{ copied_text }}">{% trans "Copy" %}</button>
         </div>
     </div>
 
     <div class="row">
 
-        <div class="col-md-4">
+        <div class="col-lg-4">
 
             <!-- الخدمات -->
             <div class="card p-4">
-                <h4 class="mb-3 text-success fw-bold">{% trans "Your services" %}</h4>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0 text-success fw-bold">{% trans "Your services" %}</h4>
+                    <a href="{% url 'add_service' %}" class="btn btn-sm btn-success fw-bold">+ {% trans "Add service" %}</a>
+                </div>
                 <ul class="list-group list-group-flush">
                     {% for service in services %}
-                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                            <span>{{ service.name }}</span>
-                            <span class="badge bg-success rounded-pill">{{ service.price|floatformat:"-2" }} {% trans "EGP" %}</span>
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0 gap-2">
+                            <span>
+                                {{ service.display_name }}<br>
+                                <small class="text-muted">{{ service.duration_minutes }} {% trans "min" %}</small>
+                            </span>
+                            <span class="d-flex align-items-center gap-2">
+                                <span class="badge bg-success rounded-pill">{{ service.price|floatformat:"-2" }} {% trans "EGP" %}</span>
+                                {% if service.booking_count == 0 %}
+                                    <form method="POST" action="{% url 'delete_service' service.id %}" class="d-inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="btn btn-sm btn-icon btn-outline-danger"
+                                                title="{% trans 'Delete' %}" aria-label="{% trans 'Delete' %}"
+                                                onclick="return confirm('{{ confirm_delete_service|escapejs }}')">🗑️</button>
+                                    </form>
+                                {% endif %}
+                            </span>
                         </li>
                     {% empty %}
                         <li class="list-group-item text-muted px-0">{% trans "No services added." %}</li>
@@ -48,16 +90,28 @@
                 <div class="slots-box">
                     <ul class="list-group list-group-flush">
                         {% for slot in slots %}
-                            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0 gap-2{% if slot.has_started %} slot-past{% endif %}">
                                 <span>
                                     {{ slot.date|date:"Y-m-d" }}<br>
                                     <small class="text-muted">{{ slot.start_time|time:"H:i" }} - {{ slot.end_time|time:"H:i" }}</small>
                                 </span>
-                                {% if slot.is_booked %}
-                                    <span class="badge bg-danger">{% trans "Booked" %}</span>
-                                {% else %}
-                                    <span class="badge bg-success">{% trans "Available" %}</span>
-                                {% endif %}
+                                <span class="d-flex align-items-center gap-2">
+                                    {% if slot.is_booked %}
+                                        <span class="badge bg-danger">{% trans "Booked" %}</span>
+                                    {% elif slot.has_started %}
+                                        <span class="badge bg-secondary">{% trans "Ended" %}</span>
+                                    {% else %}
+                                        <span class="badge bg-success">{% trans "Available" %}</span>
+                                    {% endif %}
+                                    {% if slot.can_delete %}
+                                        <form method="POST" action="{% url 'delete_time_slot' slot.id %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-sm btn-icon btn-outline-danger"
+                                                    title="{% trans 'Delete' %}" aria-label="{% trans 'Delete' %}"
+                                                    onclick="return confirm('{{ confirm_delete_slot|escapejs }}')">🗑️</button>
+                                        </form>
+                                    {% endif %}
+                                </span>
                             </li>
                         {% empty %}
                             <li class="list-group-item text-muted px-0">{% trans "No appointments added." %}</li>
@@ -68,7 +122,7 @@
         </div>
 
         <!-- الحجوزات -->
-        <div class="col-md-8">
+        <div class="col-lg-8">
             <div class="card p-4">
                 <h4 class="mb-3 text-success fw-bold">{% trans "Your bookings" %}</h4>
                 <div class="table-responsive">
@@ -85,18 +139,18 @@
                         </thead>
                         <tbody>
                             {% for booking in bookings %}
-                                <tr>
+                                <tr{% if not booking.is_confirmed %} class="booking-cancelled"{% endif %}>
                                     <td class="fw-bold">{{ booking.customer_name }}</td>
-                                    <td dir="ltr" class="text-end">{{ booking.customer_phone }}</td>
+                                    <td><a href="tel:{{ booking.customer_phone }}" dir="ltr" class="phone-link">{{ booking.customer_phone }}</a></td>
                                     <td>{{ booking.service.display_name }}</td>
-                                    <td>{{ booking.slot.date|date:"Y-m-d" }}</td>
+                                    <td class="text-nowrap">{{ booking.slot.date|date:"Y-m-d" }}</td>
                                     <td>{{ booking.slot.start_time|time:"H:i" }}</td>
                                     <td>
-                                        {% if booking.status == 'confirmed' %}
+                                        {% if booking.is_confirmed %}
                                             <form method="POST" action="{% url 'cancel_booking' booking.id %}" class="d-inline">
                                                 {% csrf_token %}
-                                                <button type="submit" class="btn btn-sm btn-outline-danger"
-                                                        onclick="return confirm('{{ confirm_msg|escapejs }}')">{% trans "Cancel" %} ❌</button>
+                                                <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap"
+                                                        onclick="return confirm('{{ confirm_cancel|escapejs }}')">{% trans "Cancel" %} ❌</button>
                                             </form>
                                         {% else %}
                                             <span class="badge bg-secondary">{% trans "Cancelled" %}</span>
@@ -120,10 +174,32 @@
 
 {% block extra_js %}
 <script>
-    function copyLink() {
+    // زرار نسخ لينك الحجز: بيستخدم Clipboard API، ولو مش متاح (زي http عادي) بيرجع للطريقة القديمة
+    (function () {
+        var btn = document.getElementById('copyBtn');
         var input = document.getElementById('bookingLink');
-        input.select();
-        navigator.clipboard.writeText(input.value);
-    }
+        var original = btn.textContent;
+
+        function showCopied() {
+            btn.textContent = btn.dataset.copied;
+            setTimeout(function () { btn.textContent = original; }, 2000);
+        }
+
+        function legacyCopy() {
+            input.select();
+            document.execCommand('copy');
+            showCopied();
+        }
+
+        btn.addEventListener('click', function () {
+            input.select();
+            if (navigator.clipboard && window.isSecureContext) {
+                // لو المتصفح رفض (مثلاً الصفحة مش في الـ focus) نرجع للطريقة القديمة
+                navigator.clipboard.writeText(input.value).then(showCopied, legacyCopy);
+            } else {
+                legacyCopy();
+            }
+        });
+    })();
 </script>
 {% endblock %}

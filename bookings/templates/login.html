@@ -22,11 +22,11 @@
                 {% csrf_token %}
                 <div class="mb-3">
                     <label class="form-label fw-bold">{% trans "Username:" %}</label>
-                    <input type="text" name="username" class="form-control" required autofocus>
+                    <input type="text" name="username" class="form-control" required autofocus autocomplete="username">
                 </div>
                 <div class="mb-4">
                     <label class="form-label fw-bold">{% trans "Password:" %}</label>
-                    <input type="password" name="password" class="form-control" required>
+                    <input type="password" name="password" class="form-control" required autocomplete="current-password">
                 </div>
                 <button type="submit" class="btn btn-success w-100 fs-5">{% trans "Login" %}</button>
             </form>

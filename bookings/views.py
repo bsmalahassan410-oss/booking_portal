@@ -2,12 +2,13 @@ import re
 import datetime
 from django.shortcuts import render, get_object_or_404, redirect
 from django.db import transaction, IntegrityError
-from django.db.models import Q
+from django.db.models import Count, ProtectedError, Q
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.utils.translation import gettext as _
-from .models import ServiceProvider, TimeSlot, Booking
+from .forms import ServiceForm
+from .models import ServiceProvider, Service, TimeSlot, Booking
 
 
 # اسم المفتاح اللي بنحفظ فيه رقم آخر حجز في الـ session
@@ -34,7 +35,13 @@ def _slot_has_started(slot):
 
 
 def home(request):
-    return render(request, 'home.html')
+    # أصحاب الخدمات من قاعدة البيانات (بدل لينك مدرب واحد مكتوب ثابت)
+    providers = (
+        ServiceProvider.objects
+        .annotate(service_count=Count('services', distinct=True))
+        .order_by('business_name')
+    )
+    return render(request, 'home.html', {'providers': providers})
 
 
 def provider_booking_page(request, slug):
@@ -140,14 +147,27 @@ def provider_dashboard(request):
     except ServiceProvider.DoesNotExist:
         return redirect('admin:index')
 
-    services = provider.services.all()
-    slots = provider.slots.order_by('-date', '-start_time')
+    services = provider.services.annotate(booking_count=Count('bookings'))
+    slots = list(
+        provider.slots.annotate(booking_count=Count('bookings')).order_by('-date', '-start_time')
+    )
+    for slot in slots:
+        # ميعاد فاضي من غير أي حجوزات قديمة = ينفع يتمسح
+        slot.has_started = _slot_has_started(slot)
+        slot.can_delete = not slot.is_booked and slot.booking_count == 0
     bookings = Booking.objects.filter(slot__provider=provider).select_related('slot', 'service').order_by('-created_at')
+
+    stats = {
+        'confirmed': bookings.filter(status=Booking.STATUS_CONFIRMED).count(),
+        'available': provider.slots.filter(_upcoming_slots_filter(), is_booked=False).count(),
+        'services': services.count(),
+    }
     context = {
         'provider': provider,
         'services': services,
         'slots': slots,
         'bookings': bookings,
+        'stats': stats,
     }
     return render(request, 'provider_dashboard.html', context)
 
@@ -218,4 +238,58 @@ def cancel_booking(request, booking_id):
         booking.cancel()
         messages.success(request, _("Booking cancelled successfully."))
 
+    return redirect('provider_dashboard')
+
+
+@login_required
+def add_service(request):
+    try:
+        provider = request.user.serviceprovider
+    except ServiceProvider.DoesNotExist:
+        return redirect('admin:index')
+
+    form = ServiceForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        service = form.save(commit=False)
+        service.provider = provider  # الخدمة بتتربط بصاحب الحساب نفسه، مش بحاجة جاية من الفورم
+        service.save()
+        messages.success(request, _("Service added successfully."))
+        return redirect('provider_dashboard')
+
+    return render(request, 'add_service.html', {'form': form})
+
+
+@login_required
+def delete_service(request, service_id):
+    try:
+        provider = request.user.serviceprovider
+    except ServiceProvider.DoesNotExist:
+        return redirect('admin:index')
+
+    service = get_object_or_404(Service, id=service_id, provider=provider)
+    if request.method == 'POST':
+        try:
+            service.delete()
+            messages.success(request, _("Service deleted."))
+        except ProtectedError:
+            # on_delete=PROTECT: الخدمة عليها حجوزات، فمينفعش تتمسح
+            messages.error(request, _("This service has bookings, so it cannot be deleted."))
+    return redirect('provider_dashboard')
+
+
+@login_required
+def delete_time_slot(request, slot_id):
+    try:
+        provider = request.user.serviceprovider
+    except ServiceProvider.DoesNotExist:
+        return redirect('admin:index')
+
+    slot = get_object_or_404(TimeSlot, id=slot_id, provider=provider)
+    if request.method == 'POST':
+        if slot.is_booked or slot.bookings.exists():
+            # الميعاد عليه حجز (أو حجوزات ملغية في السجل)، فمش هنمسحه عشان السجل مايضيعش
+            messages.error(request, _("This appointment has bookings, so it cannot be deleted."))
+        else:
+            slot.delete()
+            messages.success(request, _("Appointment deleted."))
     return redirect('provider_dashboard')

@@ -9,4 +9,7 @@ urlpatterns = [
     path('dashboard/', views.provider_dashboard, name='provider_dashboard'),
     path('dashboard/add-slot/', views.add_time_slot, name='add_time_slot'),
     path('dashboard/cancel-booking/<int:booking_id>/', views.cancel_booking, name='cancel_booking'),
+    path('dashboard/delete-slot/<int:slot_id>/', views.delete_time_slot, name='delete_time_slot'),
+    path('dashboard/add-service/', views.add_service, name='add_service'),
+    path('dashboard/delete-service/<int:service_id>/', views.delete_service, name='delete_service'),
 ]

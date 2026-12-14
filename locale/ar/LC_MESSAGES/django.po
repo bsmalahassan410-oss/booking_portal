@@ -323,3 +323,74 @@ msgstr "لوحة الأدمن"
 
 msgid "All rights reserved."
 msgstr "جميع الحقوق محفوظة."
+
+
+msgid "Service added successfully."
+msgstr "تمت إضافة الخدمة بنجاح."
+
+msgid "Service deleted."
+msgstr "تم حذف الخدمة."
+
+msgid "This service has bookings, so it cannot be deleted."
+msgstr "لا يمكن حذف هذه الخدمة لأن عليها حجوزات."
+
+msgid "This appointment has bookings, so it cannot be deleted."
+msgstr "لا يمكن حذف هذا الموعد لأن عليه حجوزات."
+
+msgid "Appointment deleted."
+msgstr "تم حذف الموعد."
+
+msgid "This field is required."
+msgstr "هذا الحقل مطلوب."
+
+msgid "Price cannot be negative."
+msgstr "لا يمكن أن يكون السعر بالسالب."
+
+msgid "Duration must be between 5 and 600 minutes."
+msgstr "يجب أن تكون المدة بين 5 و600 دقيقة."
+
+msgid "Book an appointment"
+msgstr "احجز موعداً"
+
+msgid "No service providers yet."
+msgstr "لا يوجد مقدمو خدمات حتى الآن."
+
+msgid "Delete this appointment?"
+msgstr "هل تريد حذف هذا الموعد؟"
+
+msgid "Delete this service?"
+msgstr "هل تريد حذف هذه الخدمة؟"
+
+msgid "Copied!"
+msgstr "تم النسخ!"
+
+msgid "Confirmed bookings"
+msgstr "حجوزات مؤكدة"
+
+msgid "Available appointments"
+msgstr "مواعيد متاحة"
+
+msgid "Add service"
+msgstr "إضافة خدمة"
+
+msgid "Delete"
+msgstr "حذف"
+
+msgid "Ended"
+msgstr "انتهى"
+
+msgid "Save service"
+msgstr "حفظ الخدمة"
+
+msgid "11 digits starting with 010, 011, 012 or 015"
+msgstr "11 رقماً يبدأ بـ 010 أو 011 أو 012 أو 015"
+
+#, python-format
+msgid "%(counter)s service"
+msgid_plural "%(counter)s services"
+msgstr[0] "لا توجد خدمات"
+msgstr[1] "خدمة واحدة"
+msgstr[2] "خدمتان"
+msgstr[3] "%(counter)s خدمات"
+msgstr[4] "%(counter)s خدمة"
+msgstr[5] "%(counter)s خدمة"

@@ -2,22 +2,48 @@
 {% load i18n %}
 
 {% block title %}{% trans "Smart Booking Portal" %}{% endblock %}
-{% block main_class %}center-page{% endblock %}
 
 {% block content %}
-<div class="container d-flex justify-content-center">
-    <div class="hero-card">
+<div class="container">
+
+    <!-- التعريف بالموقع -->
+    <div class="hero-card mx-auto mt-4">
         <div class="icon">🗓️</div>
         <h1 class="hero-title">{% trans "Smart Booking Portal" %}</h1>
         <p class="hero-desc">
             {% trans "An integrated system for managing and booking appointments for professionals and service providers." %}<br>
             {% trans "Say goodbye to WhatsApp chaos and organize your schedule professionally." %}
         </p>
-
         <div class="d-flex justify-content-center gap-3 flex-wrap">
-            <a href="{% url 'login' %}" class="btn-custom-primary">{% trans "Provider Login" %}</a>
-            <a href="/book/muhamed-coach/" class="btn-custom-outline">{% trans "Browse a Coach (Demo)" %}</a>
+            <a href="#providers" class="btn-custom-primary">{% trans "Book an appointment" %}</a>
+            {% if not user.is_authenticated %}
+                <a href="{% url 'login' %}" class="btn-custom-outline">{% trans "Provider Login" %}</a>
+            {% endif %}
         </div>
     </div>
+
+    <!-- أصحاب الخدمات (من قاعدة البيانات) -->
+    <section id="providers" class="mt-5">
+        <h2 class="page-title text-center">{% trans "Service providers" %}</h2>
+        <div class="row g-4 justify-content-center">
+            {% for provider in providers %}
+                <div class="col-sm-6 col-lg-4">
+                    <div class="card provider-card h-100 p-4">
+                        <h3 class="h5 fw-bold mb-2">{{ provider.display_name }}</h3>
+                        <p class="text-muted flex-grow-1 mb-3">{{ provider.display_bio|truncatewords:18 }}</p>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <small class="text-muted">
+                                {% blocktrans count counter=provider.service_count %}{{ counter }} service{% plural %}{{ counter }} services{% endblocktrans %}
+                            </small>
+                            <a href="{% url 'provider_booking' provider.slug %}" class="btn btn-success btn-sm">{% trans "Book now" %}</a>
+                        </div>
+                    </div>
+                </div>
+            {% empty %}
+                <p class="text-center text-muted">{% trans "No service providers yet." %}</p>
+            {% endfor %}
+        </div>
+    </section>
+
 </div>
 {% endblock %}
