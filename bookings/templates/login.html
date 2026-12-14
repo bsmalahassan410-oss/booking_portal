@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Provider Login" %}{% endblock %}
+{% block main_class %}center-page{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="card form-card">
+        <div class="card-header">
+            <h3 class="mb-0">🔐 {% trans "Provider Login" %}</h3>
+        </div>
+        <div class="card-body p-4">
+
+            {% if form.errors %}
+                <div class="alert alert-danger text-center">
+                    {% trans "Incorrect username or password, please try again." %}
+                </div>
+            {% endif %}
+
+            <form method="POST">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label fw-bold">{% trans "Username:" %}</label>
+                    <input type="text" name="username" class="form-control" required autofocus>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-bold">{% trans "Password:" %}</label>
+                    <input type="password" name="password" class="form-control" required>
+                </div>
+                <button type="submit" class="btn btn-success w-100 fs-5">{% trans "Login" %}</button>
+            </form>
+
+            <div class="text-center mt-3">
+                <a href="{% url 'home' %}" class="text-decoration-none text-success">{% trans "Back to home page" %}</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

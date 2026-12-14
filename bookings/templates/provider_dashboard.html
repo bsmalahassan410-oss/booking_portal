@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Dashboard" %} - {{ provider.display_name }}{% endblock %}
+
+{% block content %}
+{% trans "Are you sure you want to cancel this booking?" as confirm_msg %}
+
+<div class="container">
+
+    <h2 class="page-title">👋 {% trans "Dashboard" %} - {{ provider.display_name }}</h2>
+
+    <!-- رابط الحجز -->
+    <div class="card p-3">
+        <div class="fw-bold text-success mb-2">🔗 {% trans "Your booking link (send it to your clients):" %}</div>
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+            <input type="text" id="bookingLink" class="form-control" dir="ltr" readonly
+                   value="{{ request.scheme }}://{{ request.get_host }}{% url 'provider_booking' provider.slug %}">
+            <button type="button" class="btn btn-success fw-bold" onclick="copyLink()">{% trans "Copy" %}</button>
+        </div>
+    </div>
+
+    <div class="row">
+
+        <div class="col-md-4">
+
+            <!-- الخدمات -->
+            <div class="card p-4">
+                <h4 class="mb-3 text-success fw-bold">{% trans "Your services" %}</h4>
+                <ul class="list-group list-group-flush">
+                    {% for service in services %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span>{{ service.name }}</span>
+                            <span class="badge bg-success rounded-pill">{{ service.price|floatformat:"-2" }} {% trans "EGP" %}</span>
+                        </li>
+                    {% empty %}
+                        <li class="list-group-item text-muted px-0">{% trans "No services added." %}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <!-- المواعيد -->
+            <div class="card p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0 text-success fw-bold">{% trans "Your appointments" %}</h4>
+                    <a href="{% url 'add_time_slot' %}" class="btn btn-sm btn-success fw-bold">+ {% trans "Add appointment" %}</a>
+                </div>
+                <div class="slots-box">
+                    <ul class="list-group list-group-flush">
+                        {% for slot in slots %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                                <span>
+                                    {{ slot.date|date:"Y-m-d" }}<br>
+                                    <small class="text-muted">{{ slot.start_time|time:"H:i" }} - {{ slot.end_time|time:"H:i" }}</small>
+                                </span>
+                                {% if slot.is_booked %}
+                                    <span class="badge bg-danger">{% trans "Booked" %}</span>
+                                {% else %}
+                                    <span class="badge bg-success">{% trans "Available" %}</span>
+                                {% endif %}
+                            </li>
+                        {% empty %}
+                            <li class="list-group-item text-muted px-0">{% trans "No appointments added." %}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- الحجوزات -->
+        <div class="col-md-8">
+            <div class="card p-4">
+                <h4 class="mb-3 text-success fw-bold">{% trans "Your bookings" %}</h4>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead>
+                            <tr>
+                                <th>{% trans "Customer name" %}</th>
+                                <th>{% trans "Mobile number" %}</th>
+                                <th>{% trans "Service" %}</th>
+                                <th>{% trans "Date" %}</th>
+                                <th>{% trans "Time" %}</th>
+                                <th>{% trans "Action" %}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for booking in bookings %}
+                                <tr>
+                                    <td class="fw-bold">{{ booking.customer_name }}</td>
+                                    <td dir="ltr" class="text-end">{{ booking.customer_phone }}</td>
+                                    <td>{{ booking.service.display_name }}</td>
+                                    <td>{{ booking.slot.date|date:"Y-m-d" }}</td>
+                                    <td>{{ booking.slot.start_time|time:"H:i" }}</td>
+                                    <td>
+                                        {% if booking.status == 'confirmed' %}
+                                            <form method="POST" action="{% url 'cancel_booking' booking.id %}" class="d-inline">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                                        onclick="return confirm('{{ confirm_msg|escapejs }}')">{% trans "Cancel" %} ❌</button>
+                                            </form>
+                                        {% else %}
+                                            <span class="badge bg-secondary">{% trans "Cancelled" %}</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted py-4">{% trans "No bookings yet." %}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function copyLink() {
+        var input = document.getElementById('bookingLink');
+        input.select();
+        navigator.clipboard.writeText(input.value);
+    }
+</script>
+{% endblock %}

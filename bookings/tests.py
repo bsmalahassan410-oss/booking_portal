@@ -1,0 +1,408 @@
+import datetime
+
+from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+from django.test import TestCase
+from django.utils import timezone, translation
+
+from .models import ServiceProvider, Service, TimeSlot, Booking
+
+
+class BaseTestCase(TestCase):
+    """بيانات مشتركة: مدرب + خدمة + ميعاد بكرة"""
+
+    def setUp(self):
+        self.user = User.objects.create_user('coach', password='pass12345')
+        self.provider = ServiceProvider.objects.create(
+            user=self.user, business_name='Coach', slug='coach'
+        )
+        self.service = Service.objects.create(
+            provider=self.provider, name='Session', price=300, duration_minutes=60
+        )
+        self.tomorrow = timezone.localdate() + datetime.timedelta(days=1)
+        self.slot = TimeSlot.objects.create(
+            provider=self.provider,
+            date=self.tomorrow,
+            start_time=datetime.time(10, 0),
+            end_time=datetime.time(11, 0),
+        )
+        self.valid_data = {
+            'name': 'Ali',
+            'phone': '01012345678',
+            'service': self.service.id,
+        }
+
+    def book(self, data=None):
+        return self.client.post(f'/book/slot/{self.slot.id}/', data or self.valid_data)
+
+    def login(self):
+        self.client.login(username='coach', password='pass12345')
+
+
+class BookingTests(BaseTestCase):
+
+    def test_successful_booking(self):
+        response = self.book()
+        # بعد الحجز بيحصل redirect لصفحة التأكيد (نمط Post/Redirect/Get)
+        self.assertRedirects(response, '/book/success/')
+        self.assertEqual(Booking.objects.filter(slot=self.slot).count(), 1)
+        self.slot.refresh_from_db()
+        self.assertTrue(self.slot.is_booked)
+
+    def test_booking_saves_selected_service(self):
+        self.book()
+        self.assertEqual(Booking.objects.get(slot=self.slot).service, self.service)
+
+    def test_double_booking_fails(self):
+        """أهم اختبار: نفس الميعاد مينفعش يتحجز مرتين"""
+        self.book()
+        self.book({'name': 'Omar', 'phone': '01112345678', 'service': self.service.id})
+        self.assertEqual(Booking.objects.filter(slot=self.slot).count(), 1)
+        self.assertEqual(Booking.objects.get(slot=self.slot).customer_name, 'Ali')
+
+    def test_invalid_phone_rejected(self):
+        self.book({'name': 'Ali', 'phone': '123', 'service': self.service.id})
+        self.assertEqual(Booking.objects.count(), 0)
+        self.slot.refresh_from_db()
+        self.assertFalse(self.slot.is_booked)
+
+    def test_empty_name_rejected(self):
+        self.book({'name': '   ', 'phone': '01012345678', 'service': self.service.id})
+        self.assertEqual(Booking.objects.count(), 0)
+
+    def test_missing_service_rejected(self):
+        self.book({'name': 'Ali', 'phone': '01012345678'})
+        self.assertEqual(Booking.objects.count(), 0)
+        self.slot.refresh_from_db()
+        self.assertFalse(self.slot.is_booked)
+
+    def test_other_providers_service_rejected(self):
+        """مينفعش العميل يحجز بخدمة تابعة لمدرب تاني"""
+        other_user = User.objects.create_user('other', password='pass12345')
+        other = ServiceProvider.objects.create(
+            user=other_user, business_name='Other', slug='other'
+        )
+        foreign = Service.objects.create(
+            provider=other, name='Foreign', price=100, duration_minutes=30
+        )
+        self.book({'name': 'Ali', 'phone': '01012345678', 'service': foreign.id})
+        self.assertEqual(Booking.objects.count(), 0)
+
+    def test_booked_slot_hidden_from_public_page(self):
+        self.book()
+        response = self.client.get('/book/coach/')
+        self.assertEqual(list(response.context['available_slots']), [])
+
+    def test_past_slots_hidden_from_public_page(self):
+        TimeSlot.objects.create(
+            provider=self.provider,
+            date=timezone.localdate() - datetime.timedelta(days=1),
+            start_time=datetime.time(9, 0),
+            end_time=datetime.time(10, 0),
+        )
+        response = self.client.get('/book/coach/')
+        slots = list(response.context['available_slots'])
+        self.assertEqual(slots, [self.slot])
+
+    def test_success_page_survives_refresh(self):
+        """الـ Refresh لصفحة التأكيد بيعرض نفس الحجز، من غير رسالة خطأ"""
+        self.book()
+        for _ in range(2):
+            response = self.client.get('/book/success/')
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, 'Ali')
+        self.assertEqual(Booking.objects.count(), 1)
+
+    def test_success_page_without_booking_redirects_home(self):
+        response = self.client.get('/book/success/')
+        self.assertRedirects(response, '/')
+
+    def test_past_slot_cannot_be_booked(self):
+        """مينفعش حد يحجز ميعاد فات حتى لو معاه اللينك"""
+        past = TimeSlot.objects.create(
+            provider=self.provider,
+            date=timezone.localdate() - datetime.timedelta(days=1),
+            start_time=datetime.time(9, 0),
+            end_time=datetime.time(10, 0),
+        )
+        response = self.client.post(f'/book/slot/{past.id}/', self.valid_data)
+        self.assertRedirects(response, '/book/coach/')
+        self.assertEqual(Booking.objects.count(), 0)
+        past.refresh_from_db()
+        self.assertFalse(past.is_booked)
+
+    def test_todays_started_slot_hidden_from_public_page(self):
+        """ميعاد النهارده اللي ساعته عدّت مايظهرش للعميل"""
+        now = timezone.localtime()
+        if now.hour == 0:
+            self.skipTest("مفيش وقت فات النهارده لسه")
+        TimeSlot.objects.create(
+            provider=self.provider,
+            date=now.date(),
+            start_time=datetime.time(0, 0),
+            end_time=datetime.time(0, 30),
+        )
+        response = self.client.get('/book/coach/')
+        self.assertEqual(list(response.context['available_slots']), [self.slot])
+
+    def test_form_keeps_values_after_error(self):
+        """لو الموبايل غلط، الاسم والخدمة يفضلوا مكتوبين في الفورم"""
+        response = self.book({'name': 'Ali', 'phone': '123', 'service': self.service.id})
+        self.assertContains(response, 'value="Ali"')
+        self.assertContains(response, 'selected')
+
+
+class CancelTests(BaseTestCase):
+
+    def test_cancel_frees_slot_and_allows_rebooking(self):
+        self.book()
+        booking = Booking.objects.get(slot=self.slot)
+        self.login()
+        self.client.post(f'/dashboard/cancel-booking/{booking.id}/')
+
+        self.slot.refresh_from_db()
+        self.assertFalse(self.slot.is_booked)
+        # الحجز مااتمسحش: فضل في السجل بحالة "ملغي"
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, Booking.STATUS_CANCELLED)
+
+        # الميعاد يتحجز تاني من غير أي خطأ
+        self.client.logout()
+        response = self.book({'name': 'Omar', 'phone': '01112345678', 'service': self.service.id})
+        self.assertRedirects(response, '/book/success/')
+        confirmed = Booking.objects.get(slot=self.slot, status=Booking.STATUS_CONFIRMED)
+        self.assertEqual(confirmed.customer_name, 'Omar')
+        self.assertEqual(Booking.objects.filter(slot=self.slot).count(), 2)  # الملغي + الجديد
+
+    def test_cancelled_booking_shown_in_dashboard(self):
+        self.book()
+        booking = Booking.objects.get(slot=self.slot)
+        self.login()
+        response = self.client.post(f'/dashboard/cancel-booking/{booking.id}/', follow=True)
+        self.assertContains(response, 'Ali')
+        self.assertContains(response, 'bg-secondary')  # شارة "ملغي"
+
+    def test_success_page_hidden_after_cancel(self):
+        """لو صاحب الخدمة لغى الحجز، صفحة التأكيد ماتعرضوش كأنه مؤكد"""
+        self.book()
+        Booking.objects.get(slot=self.slot).cancel()
+        response = self.client.get('/book/success/')
+        self.assertRedirects(response, '/')
+
+    def test_cancel_requires_post(self):
+        self.book()
+        booking = Booking.objects.get(slot=self.slot)
+        self.login()
+        self.client.get(f'/dashboard/cancel-booking/{booking.id}/')
+        booking.refresh_from_db()
+        self.assertTrue(booking.is_confirmed)
+
+    def test_provider_cannot_cancel_other_providers_booking(self):
+        self.book()
+        booking = Booking.objects.get(slot=self.slot)
+
+        other_user = User.objects.create_user('other', password='pass12345')
+        ServiceProvider.objects.create(user=other_user, business_name='Other', slug='other')
+        self.client.login(username='other', password='pass12345')
+
+        response = self.client.post(f'/dashboard/cancel-booking/{booking.id}/')
+        self.assertEqual(response.status_code, 404)
+        booking.refresh_from_db()
+        self.assertTrue(booking.is_confirmed)
+
+
+class ModelRulesTests(BaseTestCase):
+    """قواعد بتشتغل من الموديل نفسه، فبتحمي لوحة الأدمن كمان"""
+
+    def test_database_rejects_two_confirmed_bookings(self):
+        Booking.objects.create(slot=self.slot, service=self.service,
+                               customer_name='Ali', customer_phone='01012345678')
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Booking.objects.create(slot=self.slot, service=self.service,
+                                   customer_name='Omar', customer_phone='01112345678')
+
+    def test_slot_overlap_rejected_by_model(self):
+        slot = TimeSlot(provider=self.provider, date=self.tomorrow,
+                        start_time=datetime.time(10, 30), end_time=datetime.time(11, 30))
+        with self.assertRaises(ValidationError):
+            slot.full_clean()
+
+    def test_slot_end_before_start_rejected_by_model(self):
+        slot = TimeSlot(provider=self.provider, date=self.tomorrow,
+                        start_time=datetime.time(15, 0), end_time=datetime.time(14, 0))
+        with self.assertRaises(ValidationError):
+            slot.full_clean()
+
+    def test_booking_with_other_providers_service_rejected_by_model(self):
+        other_user = User.objects.create_user('other', password='pass12345')
+        other = ServiceProvider.objects.create(user=other_user, business_name='Other', slug='other')
+        foreign = Service.objects.create(provider=other, name='Foreign', price=100)
+        booking = Booking(slot=self.slot, service=foreign,
+                          customer_name='Ali', customer_phone='01012345678')
+        with self.assertRaises(ValidationError):
+            booking.full_clean()
+
+
+class AdminTests(BaseTestCase):
+
+    def setUp(self):
+        super().setUp()
+        User.objects.create_superuser('boss', 'boss@example.com', 'pass12345')
+        self.client.login(username='boss', password='pass12345')
+
+    def test_admin_pages_load(self):
+        for url in ['/admin/bookings/serviceprovider/', '/admin/bookings/service/',
+                    '/admin/bookings/timeslot/', '/admin/bookings/booking/',
+                    '/admin/bookings/booking/add/']:
+            self.assertEqual(self.client.get(url).status_code, 200, url)
+
+    def test_admin_cancel_action_frees_slot(self):
+        self.book()
+        booking = Booking.objects.get(slot=self.slot)
+        self.client.post('/admin/bookings/booking/', {
+            'action': 'cancel_selected_bookings',
+            '_selected_action': [booking.id],
+        })
+        booking.refresh_from_db()
+        self.slot.refresh_from_db()
+        self.assertEqual(booking.status, Booking.STATUS_CANCELLED)
+        self.assertFalse(self.slot.is_booked)
+
+    def test_admin_add_booking_marks_slot_booked(self):
+        self.client.post('/admin/bookings/booking/add/', {
+            'slot': self.slot.id,
+            'service': self.service.id,
+            'customer_name': 'Ali',
+            'customer_phone': '01012345678',
+        })
+        self.slot.refresh_from_db()
+        self.assertTrue(self.slot.is_booked)
+        self.assertEqual(Booking.objects.count(), 1)
+
+    def test_admin_rejects_overlapping_slot(self):
+        self.client.post('/admin/bookings/timeslot/add/', {
+            'provider': self.provider.id,
+            'date': self.tomorrow.strftime('%Y-%m-%d'),
+            'start_time': '10:30',
+            'end_time': '11:30',
+        })
+        self.assertEqual(TimeSlot.objects.count(), 1)
+
+
+class DashboardTests(BaseTestCase):
+
+    def test_dashboard_requires_login(self):
+        response = self.client.get('/dashboard/')
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('login', response.url)
+
+    def test_dashboard_loads_for_provider(self):
+        self.login()
+        response = self.client.get('/dashboard/')
+        self.assertEqual(response.status_code, 200)
+
+    def test_dashboard_shows_booked_service(self):
+        self.book()
+        self.login()
+        response = self.client.get('/dashboard/')
+        self.assertContains(response, 'Session')
+
+
+class AddSlotTests(BaseTestCase):
+
+    def add(self, date, start, end):
+        return self.client.post('/dashboard/add-slot/', {
+            'date': date.strftime('%Y-%m-%d'),
+            'start_time': start,
+            'end_time': end,
+        })
+
+    def test_valid_slot_added(self):
+        self.login()
+        day_after = self.tomorrow + datetime.timedelta(days=1)
+        self.add(day_after, '10:00', '11:00')
+        self.assertEqual(TimeSlot.objects.count(), 2)
+
+    def test_end_before_start_rejected(self):
+        self.login()
+        day_after = self.tomorrow + datetime.timedelta(days=1)
+        self.add(day_after, '12:00', '11:00')
+        self.assertEqual(TimeSlot.objects.count(), 1)
+
+    def test_past_date_rejected(self):
+        self.login()
+        yesterday = timezone.localdate() - datetime.timedelta(days=1)
+        self.add(yesterday, '10:00', '11:00')
+        self.assertEqual(TimeSlot.objects.count(), 1)
+
+    def test_overlapping_slot_rejected(self):
+        self.login()
+        self.add(self.tomorrow, '10:30', '11:30')  # بيتداخل مع 10:00-11:00
+        self.assertEqual(TimeSlot.objects.count(), 1)
+
+
+class BilingualContentTests(BaseTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.provider.business_name_ar = 'كوتش'
+        self.provider.save()
+        self.service.name_ar = 'جلسة'
+        self.service.save()
+
+    def test_english_shows_english_names(self):
+        with translation.override('en'):
+            self.assertEqual(self.provider.display_name, 'Coach')
+            self.assertEqual(self.service.display_name, 'Session')
+
+    def test_arabic_shows_arabic_names(self):
+        with translation.override('ar'):
+            self.assertEqual(self.provider.display_name, 'كوتش')
+            self.assertEqual(self.service.display_name, 'جلسة')
+
+    def test_arabic_falls_back_to_english_when_empty(self):
+        self.provider.business_name_ar = ''
+        self.provider.save()
+        with translation.override('ar'):
+            self.assertEqual(self.provider.display_name, 'Coach')
+
+class LayoutTests(BaseTestCase):
+    """الـ navbar والرسائل والفوتر الموحدين في base.html"""
+
+    def test_navbar_shows_login_for_visitors(self):
+        response = self.client.get('/')
+        self.assertContains(response, 'href="/accounts/login/"')
+        self.assertNotContains(response, 'href="/dashboard/"')
+
+    def test_navbar_shows_dashboard_for_provider(self):
+        self.login()
+        response = self.client.get('/')
+        self.assertContains(response, 'href="/dashboard/"')
+        self.assertContains(response, 'action="/accounts/logout/"')
+
+    def test_navbar_shows_admin_link_only_for_staff(self):
+        self.login()
+        self.assertNotContains(self.client.get('/'), 'href="/admin/"')
+        User.objects.create_superuser('boss', 'boss@example.com', 'pass12345')
+        self.client.login(username='boss', password='pass12345')
+        response = self.client.get('/')
+        self.assertContains(response, 'href="/admin/"')
+        self.assertNotContains(response, 'href="/dashboard/"')  # الأدمن مش صاحب خدمة
+
+    def test_error_message_shown_once(self):
+        """الرسالة بتظهر مرة واحدة بس (مش مكررة من base والصفحة)"""
+        response = self.book({'name': 'Ali', 'phone': '123', 'service': self.service.id})
+        self.assertEqual(response.content.decode().count('alert-danger'), 1)
+
+    def test_success_message_on_dashboard(self):
+        self.login()
+        day_after = self.tomorrow + datetime.timedelta(days=1)
+        response = self.client.post('/dashboard/add-slot/', {
+            'date': day_after.strftime('%Y-%m-%d'), 'start_time': '10:00', 'end_time': '11:00',
+        }, follow=True)
+        self.assertContains(response, 'alert-success')
+
+    def test_footer_on_every_page(self):
+        for url in ['/', '/accounts/login/', '/book/coach/', f'/book/slot/{self.slot.id}/']:
+            self.assertContains(self.client.get(url), 'site-footer', msg_prefix=url)

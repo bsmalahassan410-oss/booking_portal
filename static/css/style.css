@@ -1,0 +1,197 @@
+/* =========================================================
+   Smart Booking Portal - التنسيق الموحد للموقع
+   ========================================================= */
+
+/* ---------- 1) الألوان والمتغيرات ---------- */
+:root {
+    --brand: #00796b;
+    --brand-dark: #004d40;
+    --brand-light: #e0f2f1;
+    --brand-rgb: 0, 121, 107;
+    --page-bg: #f4f7f6;
+    --text-muted: #5f6b6a;
+    --radius: 15px;
+    --shadow-sm: 0 4px 15px rgba(0, 0, 0, 0.05);
+    --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+/* ---------- 2) الهيكل العام: الفوتر يفضل تحت حتى لو الصفحة قصيرة ---------- */
+body {
+    font-family: 'Cairo', sans-serif;
+    background-color: var(--page-bg);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+.site-main {
+    flex: 1 0 auto;
+    padding-bottom: 30px;
+}
+
+/* صفحات المحتوى في النص (الرئيسية، الدخول، الحجز، التأكيد) */
+.center-page {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-top: 30px;
+}
+.center-page > .container { width: 100%; }
+
+/* ---------- 3) شريط التنقل ---------- */
+.site-navbar {
+    background-color: var(--brand);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+.site-navbar .navbar-brand { color: #fff; }
+.site-navbar .nav-link { color: rgba(255, 255, 255, 0.85); font-weight: bold; }
+.site-navbar .nav-link:hover,
+.site-navbar .nav-link:focus { color: #fff; }
+
+/* زرار تبديل اللغة (جوه الـ navbar) */
+.lang-switch {
+    display: inline-flex;
+    gap: 2px;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 25px;
+    padding: 3px;
+}
+.lang-switch .btn {
+    border-radius: 20px;
+    padding: 2px 12px;
+    font-size: 0.9rem;
+    color: #fff;
+    border: none;
+}
+.lang-switch .btn.active,
+.lang-switch .btn:hover {
+    background: #fff;
+    color: var(--brand);
+}
+
+/* ---------- 4) الرسائل ---------- */
+.messages-area {
+    max-width: 700px;
+    margin: 20px auto 0;
+}
+/* في صفحات الفورم: الرسالة بنفس عرض الكارت */
+.center-page .messages-area { max-width: 480px; }
+
+/* ---------- 5) توحيد ألوان Bootstrap مع لون الموقع ---------- */
+.btn-success {
+    --bs-btn-bg: var(--brand);
+    --bs-btn-border-color: var(--brand);
+    --bs-btn-hover-bg: var(--brand-dark);
+    --bs-btn-hover-border-color: var(--brand-dark);
+    --bs-btn-active-bg: var(--brand-dark);
+    --bs-btn-active-border-color: var(--brand-dark);
+    --bs-btn-disabled-bg: var(--brand);
+    --bs-btn-disabled-border-color: var(--brand);
+    font-weight: bold;
+}
+.text-success { color: var(--brand) !important; }
+.bg-success { background-color: var(--brand) !important; }
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 0.25rem rgba(var(--brand-rgb), 0.25);
+}
+
+/* ---------- 6) الكروت ---------- */
+.card {
+    border: none;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 20px;
+}
+.card-header {
+    background-color: var(--brand);
+    color: white;
+    border-radius: var(--radius) var(--radius) 0 0 !important;
+    text-align: center;
+    padding: 20px;
+}
+
+/* كارت الفورم في نص الصفحة (بدل style="max-width" جوه الـ HTML) */
+.form-card {
+    max-width: 480px;
+    margin-inline: auto;
+}
+.success-icon { font-size: 4rem; line-height: 1; }
+
+/* ---------- 7) الصفحة الرئيسية ---------- */
+.hero-card {
+    background: white;
+    padding: 50px;
+    border-radius: 20px;
+    box-shadow: var(--shadow-lg);
+    text-align: center;
+    max-width: 700px;
+    width: 100%;
+}
+.hero-title { color: var(--brand); font-weight: bold; font-size: 2.5rem; margin-bottom: 20px; }
+.hero-desc { color: var(--text-muted); font-size: 1.2rem; margin-bottom: 40px; line-height: 1.8; }
+.icon { font-size: 4rem; margin-bottom: 20px; }
+
+.btn-custom-primary,
+.btn-custom-outline {
+    display: inline-block;
+    padding: 12px 30px;
+    border-radius: 10px;
+    font-weight: bold;
+    font-size: 1.1rem;
+    text-decoration: none;
+    transition: 0.3s;
+}
+.btn-custom-primary { background-color: var(--brand); color: white; border: 2px solid var(--brand); }
+.btn-custom-primary:hover { background-color: var(--brand-dark); border-color: var(--brand-dark); color: white; }
+.btn-custom-outline { border: 2px solid var(--brand); color: var(--brand); }
+.btn-custom-outline:hover { background-color: var(--brand-light); color: var(--brand); }
+
+/* ---------- 8) صفحة المدرب للعميل ---------- */
+.header-section {
+    background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+    color: white;
+    padding: 40px 20px;
+    border-radius: 0 0 20px 20px;
+    margin-bottom: 30px;
+}
+.slot-btn {
+    background-color: var(--brand-light);
+    color: var(--brand);
+    border: 2px solid var(--brand);
+    border-radius: 10px;
+    padding: 15px;
+    margin-bottom: 10px;
+    text-align: center;
+}
+
+/* ---------- 9) لوحة التحكم ---------- */
+.page-title {
+    color: var(--brand);
+    font-weight: bold;
+    margin: 25px 0 20px;
+}
+.table th { background-color: var(--brand-light); color: var(--brand); }
+.slots-box { max-height: 320px; overflow-y: auto; }
+
+/* ---------- 10) الفوتر ---------- */
+.site-footer {
+    flex-shrink: 0;
+    background: #fff;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    padding: 15px 0;
+    border-top: 1px solid #e3e8e7;
+}
+
+/* ---------- 11) الموبايل ---------- */
+@media (max-width: 767.98px) {
+    .site-navbar .navbar-collapse { padding: 10px 0; }
+    .site-navbar .nav-item { margin-bottom: 6px; }
+    .hero-card { padding: 30px 20px; }
+    .hero-title { font-size: 1.8rem; }
+    .hero-desc { font-size: 1rem; margin-bottom: 25px; }
+    .header-section { padding: 30px 15px; }
+    .header-section h1 { font-size: 1.6rem; }
+}

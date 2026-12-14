@@ -1,0 +1,15 @@
+{% load i18n %}
+{% comment %}
+    رسائل Django (نجاح / خطأ) - بتتعرض في مكان واحد لكل الصفحات.
+    error في Django اسمها danger في Bootstrap، فبنحوّلها.
+{% endcomment %}
+{% if messages %}
+    <div class="messages-area">
+        {% for m in messages %}
+            <div class="alert alert-{% if m.tags == 'error' %}danger{% else %}{{ m.tags }}{% endif %} alert-dismissible fade show text-center" role="alert">
+                {{ m }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{% trans 'Close' %}"></button>
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}

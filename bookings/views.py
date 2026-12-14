@@ -1,0 +1,221 @@
+import re
+import datetime
+from django.shortcuts import render, get_object_or_404, redirect
+from django.db import transaction, IntegrityError
+from django.db.models import Q
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone
+from django.utils.translation import gettext as _
+from .models import ServiceProvider, TimeSlot, Booking
+
+
+# اسم المفتاح اللي بنحفظ فيه رقم آخر حجز في الـ session
+LAST_BOOKING_SESSION_KEY = 'last_booking_id'
+
+
+def _now_local():
+    """التاريخ والوقت الحاليين بتوقيت القاهرة (TIME_ZONE في settings)"""
+    now = timezone.localtime()
+    return now.date(), now.time()
+
+
+def _upcoming_slots_filter():
+    """فلتر المواعيد اللي لسه ما بدأتش:
+    أي يوم بعد النهارده، أو النهارده بس الساعة لسه ما جاتش"""
+    today, now_time = _now_local()
+    return Q(date__gt=today) | Q(date=today, start_time__gt=now_time)
+
+
+def _slot_has_started(slot):
+    """هل الميعاد ده بدأ أو فات خلاص؟"""
+    today, now_time = _now_local()
+    return slot.date < today or (slot.date == today and slot.start_time <= now_time)
+
+
+def home(request):
+    return render(request, 'home.html')
+
+
+def provider_booking_page(request, slug):
+    provider = get_object_or_404(ServiceProvider, slug=slug)
+    services = provider.services.all()
+    available_slots = provider.slots.filter(
+        _upcoming_slots_filter(),
+        is_booked=False,
+    ).order_by('date', 'start_time')
+
+    context = {
+        'provider': provider,
+        'services': services,
+        'available_slots': available_slots,
+    }
+    return render(request, 'provider_page.html', context)
+
+
+def book_slot(request, slot_id):
+    slot = get_object_or_404(TimeSlot, id=slot_id)
+    services = slot.provider.services.all()
+
+    if slot.is_booked:
+        messages.error(request, _("Sorry, this appointment is already booked."))
+        return redirect('provider_booking', slug=slot.provider.slug)
+
+    if _slot_has_started(slot):
+        messages.error(request, _("Sorry, this appointment has already passed."))
+        return redirect('provider_booking', slug=slot.provider.slug)
+
+    if request.method == 'POST':
+        name = request.POST.get('name', '').strip()
+        phone = request.POST.get('phone', '').strip()
+        service_id = request.POST.get('service', '')
+
+        # البيانات اللي العميل كتبها، بنرجعها للفورم لو فيه خطأ عشان ما يكتبهاش تاني
+        form_data = {'name': name, 'phone': phone, 'service': service_id}
+        form_context = {'slot': slot, 'services': services, 'form_data': form_data}
+
+        service = services.filter(id=service_id).first() if service_id.isdigit() else None
+
+        if not name or not re.fullmatch(r'01[0125]\d{8}', phone):
+            messages.error(request, _("Please enter your name and a valid Egyptian mobile number (11 digits)."))
+            return render(request, 'booking_form.html', form_context)
+
+        if service is None:
+            messages.error(request, _("Please choose a service."))
+            return render(request, 'booking_form.html', form_context)
+
+        try:
+            with transaction.atomic():
+                locked = TimeSlot.objects.select_for_update().get(id=slot_id)
+
+                if locked.is_booked:
+                    messages.error(request, _("Sorry, this appointment is already booked."))
+                    return redirect('provider_booking', slug=locked.provider.slug)
+
+                booking = Booking.objects.create(
+                    slot=locked,
+                    service=service,
+                    customer_name=name,
+                    customer_phone=phone
+                )
+                locked.is_booked = True
+                locked.save()
+        except IntegrityError:
+            # اتنين حجزوا في نفس اللحظة: الداتابيز رفضت التاني
+            messages.error(request, _("Sorry, this appointment is already booked."))
+            return redirect('provider_booking', slug=slot.provider.slug)
+
+        # نمط Post/Redirect/Get: بنحفظ رقم الحجز في الـ session ونحوّل لصفحة التأكيد،
+        # فلو العميل عمل Refresh مش هيبعت الفورم تاني
+        request.session[LAST_BOOKING_SESSION_KEY] = booking.id
+        return redirect('booking_success')
+
+    return render(request, 'booking_form.html', {'slot': slot, 'services': services})
+
+
+def booking_success(request):
+    """صفحة تأكيد الحجز: بتعرض آخر حجز عمله نفس المتصفح بس"""
+    booking_id = request.session.get(LAST_BOOKING_SESSION_KEY)
+    booking = (
+        Booking.objects.select_related('slot__provider', 'service')
+        .filter(id=booking_id, status=Booking.STATUS_CONFIRMED)
+        .first()
+    )
+    if booking is None:
+        # مفيش حجز في الـ session، أو صاحب الخدمة لغى الحجز
+        return redirect('home')
+
+    context = {
+        'slot': booking.slot,
+        'name': booking.customer_name,
+        'service': booking.service,
+    }
+    return render(request, 'booking_success.html', context)
+
+
+@login_required
+def provider_dashboard(request):
+    try:
+        provider = request.user.serviceprovider
+    except ServiceProvider.DoesNotExist:
+        return redirect('admin:index')
+
+    services = provider.services.all()
+    slots = provider.slots.order_by('-date', '-start_time')
+    bookings = Booking.objects.filter(slot__provider=provider).select_related('slot', 'service').order_by('-created_at')
+    context = {
+        'provider': provider,
+        'services': services,
+        'slots': slots,
+        'bookings': bookings,
+    }
+    return render(request, 'provider_dashboard.html', context)
+
+
+@login_required
+def add_time_slot(request):
+    try:
+        provider = request.user.serviceprovider
+    except ServiceProvider.DoesNotExist:
+        return redirect('admin:index')
+
+    today, now_time = _now_local()
+    context = {'today': today.strftime('%Y-%m-%d')}
+
+    if request.method == 'POST':
+        # البيانات اللي صاحب الخدمة كتبها، بنرجعها للفورم لو فيه خطأ
+        context['form_data'] = {
+            'date': request.POST.get('date', ''),
+            'start_time': request.POST.get('start_time', ''),
+            'end_time': request.POST.get('end_time', ''),
+        }
+        try:
+            date_obj = datetime.datetime.strptime(request.POST.get('date', ''), '%Y-%m-%d').date()
+            start_time_obj = datetime.datetime.strptime(request.POST.get('start_time', ''), '%H:%M').time()
+            end_time_obj = datetime.datetime.strptime(request.POST.get('end_time', ''), '%H:%M').time()
+        except ValueError:
+            messages.error(request, _("Invalid date or time."))
+            return render(request, 'add_time_slot.html', context)
+
+        if end_time_obj <= start_time_obj:
+            messages.error(request, _("End time must be after start time."))
+        elif date_obj < today or (date_obj == today and start_time_obj <= now_time):
+            messages.error(request, _("You cannot add an appointment in the past."))
+        elif TimeSlot(
+            provider=provider,
+            date=date_obj,
+            start_time=start_time_obj,
+            end_time=end_time_obj,
+        ).overlapping_slots().exists():
+            messages.error(request, _("This appointment overlaps with an existing one."))
+        else:
+            try:
+                TimeSlot.objects.create(
+                    provider=provider,
+                    date=date_obj,
+                    start_time=start_time_obj,
+                    end_time=end_time_obj,
+                )
+                messages.success(request, _("Appointment added successfully."))
+                return redirect('provider_dashboard')
+            except IntegrityError:
+                messages.error(request, _("This appointment already exists."))
+
+    return render(request, 'add_time_slot.html', context)
+
+
+@login_required
+def cancel_booking(request, booking_id):
+    try:
+        provider = request.user.serviceprovider
+    except ServiceProvider.DoesNotExist:
+        return redirect('admin:index')
+
+    booking = get_object_or_404(Booking, id=booking_id, slot__provider=provider)
+
+    if request.method == 'POST' and booking.is_confirmed:
+        # الحجز بيفضل في السجل بحالة "ملغي"، والميعاد يرجع متاح (Booking.cancel في models.py)
+        booking.cancel()
+        messages.success(request, _("Booking cancelled successfully."))
+
+    return redirect('provider_dashboard')

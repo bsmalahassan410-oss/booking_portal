@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{{ provider.display_name }} - {% trans "Book your appointment" %}{% endblock %}
+
+{% block messages %}{% endblock %}
+
+{% block content %}
+<div class="header-section text-center">
+    <h1 class="fw-bold">👋 {% trans "Welcome to" %} {{ provider.display_name }}</h1>
+    <p class="lead">{{ provider.display_bio }}</p>
+</div>
+
+<div class="container">
+
+    {% include "partials/messages.html" %}
+
+    <div class="row">
+
+        <!-- الخدمات -->
+        <div class="col-md-5">
+            <div class="card p-4">
+                <h3 class="mb-4 text-success fw-bold">{% trans "Available Services" %}</h3>
+                {% for service in services %}
+                    <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
+                        <div>
+                            <h5 class="mb-1 text-dark">{{ service.display_name }}</h5>
+                            <small class="text-muted">⏱️ {{ service.duration_minutes }} {% trans "min" %}</small>
+                        </div>
+                        <span class="badge bg-success fs-6">{{ service.price|floatformat:"-2" }} {% trans "EGP" %}</span>
+                    </div>
+                {% empty %}
+                    <p class="text-muted">{% trans "No services available at the moment." %}</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- المواعيد -->
+        <div class="col-md-7">
+            <div class="card p-4">
+                <h3 class="mb-4 text-success fw-bold">{% trans "Available Appointments" %}</h3>
+                <div class="row">
+                    {% for slot in available_slots %}
+                        <div class="col-md-6">
+                            <div class="slot-btn">
+                                <strong>📅 {{ slot.date|date:"Y-m-d" }}</strong><br>
+                                {% trans "From" %} {{ slot.start_time|time:"H:i" }} {% trans "to" %} {{ slot.end_time|time:"H:i" }}
+                                <a href="{% url 'book_slot' slot.id %}" class="btn btn-success w-100 fw-bold mt-2">{% trans "Book now" %}</a>
+                            </div>
+                        </div>
+                    {% empty %}
+                        <div class="col-12 text-center py-5">
+                            <h4 class="text-muted">{% trans "No available appointments right now" %} 😔</h4>
+                            <p>{% trans "Please check back later or contact the provider." %}</p>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

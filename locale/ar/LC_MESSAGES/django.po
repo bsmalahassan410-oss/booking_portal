@@ -1,0 +1,325 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: booking_portal\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+msgid "Smart Booking Portal"
+msgstr "بوابة الحجز الذكية"
+
+msgid "An integrated system for managing and booking appointments for professionals and service providers."
+msgstr "نظام متكامل لإدارة وحجز المواعيد لأصحاب المهن والخدمات."
+
+msgid "Say goodbye to WhatsApp chaos and organize your schedule professionally."
+msgstr "ودّع فوضى الواتساب وابدأ بتنظيم مواعيدك باحترافية."
+
+msgid "Provider Login"
+msgstr "تسجيل دخول مقدم الخدمة"
+
+msgid "Browse a Coach (Demo)"
+msgstr "تصفح مقدم خدمة (تجربة)"
+
+msgid "Book your appointment"
+msgstr "احجز موعدك"
+
+msgid "Welcome to"
+msgstr "مرحباً بك في"
+
+msgid "Available Services"
+msgstr "الخدمات المتاحة"
+
+msgid "min"
+msgstr "دقيقة"
+
+msgid "EGP"
+msgstr "جنيه"
+
+msgid "No services available at the moment."
+msgstr "لا توجد خدمات مضافة حالياً."
+
+msgid "Available Appointments"
+msgstr "المواعيد المتاحة"
+
+msgid "From"
+msgstr "من"
+
+msgid "to"
+msgstr "إلى"
+
+msgid "Book now"
+msgstr "احجز الآن"
+
+msgid "No available appointments right now"
+msgstr "لا توجد مواعيد متاحة حالياً"
+
+msgid "Please check back later or contact the provider."
+msgstr "يرجى العودة لاحقاً أو التواصل مع مقدم الخدمة."
+
+msgid "Confirm Booking"
+msgstr "تأكيد الحجز"
+
+msgid "Type your name here..."
+msgstr "اكتب اسمك هنا..."
+
+msgid "Example: 01000000000"
+msgstr "مثال: 01000000000"
+
+msgid "Confirm your appointment"
+msgstr "تأكيد حجز الموعد"
+
+msgid "Date"
+msgstr "التاريخ"
+
+msgid "Time"
+msgstr "الوقت"
+
+msgid "Full name:"
+msgstr "الاسم بالكامل:"
+
+msgid "Mobile number:"
+msgstr "رقم الموبايل:"
+
+msgid "Confirm booking"
+msgstr "تأكيد الحجز"
+
+msgid "Booking confirmed"
+msgstr "تم الحجز"
+
+msgid "Your booking is confirmed"
+msgstr "تم تأكيد حجزك"
+
+msgid "Thank you"
+msgstr "شكراً"
+
+msgid "Back to"
+msgstr "الرجوع إلى"
+
+msgid "Incorrect username or password, please try again."
+msgstr "اسم المستخدم أو كلمة المرور غير صحيحة، حاول مرة أخرى."
+
+msgid "Username:"
+msgstr "اسم المستخدم:"
+
+msgid "Password:"
+msgstr "كلمة المرور:"
+
+msgid "Login"
+msgstr "دخول"
+
+msgid "Back to home page"
+msgstr "الرجوع للصفحة الرئيسية"
+
+msgid "Add new appointment"
+msgstr "إضافة موعد جديد"
+
+msgid "Date:"
+msgstr "التاريخ:"
+
+msgid "Start time:"
+msgstr "وقت البداية:"
+
+msgid "End time:"
+msgstr "وقت النهاية:"
+
+msgid "Save appointment"
+msgstr "حفظ الموعد"
+
+msgid "Cancel and go back"
+msgstr "إلغاء والعودة"
+
+msgid "Dashboard"
+msgstr "لوحة التحكم"
+
+msgid "Are you sure you want to cancel this booking?"
+msgstr "هل أنت متأكد من إلغاء هذا الحجز؟"
+
+msgid "Logout"
+msgstr "تسجيل خروج"
+
+msgid "Your booking link (send it to your clients):"
+msgstr "رابط الحجز الخاص بك (أرسله لعملائك):"
+
+msgid "Copy"
+msgstr "نسخ"
+
+msgid "Your services"
+msgstr "خدماتك"
+
+msgid "No services added."
+msgstr "لا توجد خدمات مضافة."
+
+msgid "Your appointments"
+msgstr "مواعيدك"
+
+msgid "Add appointment"
+msgstr "إضافة موعد"
+
+msgid "Booked"
+msgstr "محجوز"
+
+msgid "Available"
+msgstr "متاح"
+
+msgid "No appointments added."
+msgstr "لا توجد مواعيد مضافة."
+
+msgid "Your bookings"
+msgstr "حجوزاتك"
+
+msgid "Customer name"
+msgstr "اسم العميل"
+
+msgid "Mobile number"
+msgstr "رقم الموبايل"
+
+msgid "Action"
+msgstr "إجراء"
+
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgid "Cancelled"
+msgstr "ملغي"
+
+msgid "No bookings yet."
+msgstr "لا توجد حجوزات حتى الآن."
+
+msgid "Sorry, this appointment is already booked."
+msgstr "للأسف هذا الموعد محجوز بالفعل."
+
+msgid "Please enter your name and a valid Egyptian mobile number (11 digits)."
+msgstr "اكتب اسمك ورقم موبايل مصري صحيح (11 رقماً)."
+
+msgid "Invalid date or time."
+msgstr "التاريخ أو الوقت غير صحيح."
+
+msgid "End time must be after start time."
+msgstr "وقت النهاية يجب أن يكون بعد وقت البداية."
+
+msgid "You cannot add an appointment in the past."
+msgstr "لا يمكن إضافة موعد في الماضي."
+
+msgid "This appointment overlaps with an existing one."
+msgstr "هذا الموعد يتداخل مع موعد موجود لديك."
+
+msgid "This appointment already exists."
+msgstr "هذا الموعد موجود بالفعل."
+msgid "Service:"
+msgstr "الخدمة:"
+
+msgid "Choose a service"
+msgstr "اختر الخدمة"
+
+msgid "Service"
+msgstr "الخدمة"
+
+msgid "Please choose a service."
+msgstr "من فضلك اختر الخدمة."
+
+msgid "Sorry, this appointment has already passed."
+msgstr "عذراً، هذا الموعد قد انتهى بالفعل."
+
+msgid "Appointment added successfully."
+msgstr "تمت إضافة الموعد بنجاح."
+
+msgid "Booking cancelled successfully."
+msgstr "تم إلغاء الحجز بنجاح."
+
+
+msgid "User"
+msgstr "المستخدم"
+
+msgid "Business name (English)"
+msgstr "اسم النشاط (إنجليزي)"
+
+msgid "Business name (Arabic)"
+msgstr "اسم النشاط (عربي)"
+
+msgid "Bio (English)"
+msgstr "النبذة (إنجليزي)"
+
+msgid "Bio (Arabic)"
+msgstr "النبذة (عربي)"
+
+msgid "Link (slug)"
+msgstr "الرابط (slug)"
+
+msgid "Service provider"
+msgstr "صاحب الخدمة"
+
+msgid "Service providers"
+msgstr "أصحاب الخدمات"
+
+msgid "Service name (English)"
+msgstr "اسم الخدمة (إنجليزي)"
+
+msgid "Service name (Arabic)"
+msgstr "اسم الخدمة (عربي)"
+
+msgid "Price (EGP)"
+msgstr "السعر (جنيه)"
+
+msgid "Duration (minutes)"
+msgstr "المدة (بالدقائق)"
+
+msgid "Services"
+msgstr "الخدمات"
+
+msgid "Start time"
+msgstr "وقت البداية"
+
+msgid "End time"
+msgstr "وقت النهاية"
+
+msgid "Appointment"
+msgstr "الموعد"
+
+msgid "Appointments"
+msgstr "المواعيد"
+
+msgid "Confirmed"
+msgstr "مؤكد"
+
+msgid "Status"
+msgstr "الحالة"
+
+msgid "Created at"
+msgstr "تاريخ الحجز"
+
+msgid "Booking"
+msgstr "الحجز"
+
+msgid "Bookings"
+msgstr "الحجوزات"
+
+msgid "This service does not belong to the appointment's provider."
+msgstr "هذه الخدمة لا تخص صاحب هذا الموعد."
+
+msgid "Cancel selected bookings"
+msgstr "إلغاء الحجوزات المحددة"
+
+#, python-format
+msgid "%(count)d booking cancelled."
+msgid_plural "%(count)d bookings cancelled."
+msgstr[0] "لم يتم إلغاء أي حجز."
+msgstr[1] "تم إلغاء حجز واحد."
+msgstr[2] "تم إلغاء حجزين."
+msgstr[3] "تم إلغاء %(count)d حجوزات."
+msgstr[4] "تم إلغاء %(count)d حجزاً."
+msgstr[5] "تم إلغاء %(count)d حجز."
+
+
+msgid "Close"
+msgstr "إغلاق"
+
+msgid "Toggle navigation"
+msgstr "إظهار القائمة"
+
+msgid "Admin panel"
+msgstr "لوحة الأدمن"
+
+msgid "All rights reserved."
+msgstr "جميع الحقوق محفوظة."

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Smart Booking Portal" %}{% endblock %}
+{% block main_class %}center-page{% endblock %}
+
+{% block content %}
+<div class="container d-flex justify-content-center">
+    <div class="hero-card">
+        <div class="icon">🗓️</div>
+        <h1 class="hero-title">{% trans "Smart Booking Portal" %}</h1>
+        <p class="hero-desc">
+            {% trans "An integrated system for managing and booking appointments for professionals and service providers." %}<br>
+            {% trans "Say goodbye to WhatsApp chaos and organize your schedule professionally." %}
+        </p>
+
+        <div class="d-flex justify-content-center gap-3 flex-wrap">
+            <a href="{% url 'login' %}" class="btn-custom-primary">{% trans "Provider Login" %}</a>
+            <a href="/book/muhamed-coach/" class="btn-custom-outline">{% trans "Browse a Coach (Demo)" %}</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
