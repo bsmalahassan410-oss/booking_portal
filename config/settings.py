@@ -19,6 +19,22 @@ from django.core.exceptions import ImproperlyConfigured
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _load_env_file(path):
+    """قراءة ملف .env (لو موجود) وتحويل سطوره KEY=VALUE لمتغيرات بيئة.
+    الملف ده بيتعمل على السيرفر بس، ومش بيترفع على GitHub (موجود في .gitignore)."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding='utf-8').splitlines():
+        line = line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, value = line.split('=', 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_env_file(BASE_DIR / '.env')
+
+
 # =========================================================
 # الإعدادات الحساسة بتتقري من متغيرات البيئة (Environment Variables)
 # - على جهازك: مش محتاجة تعملي أي حاجة، المشروع شغال بوضع التطوير زي الأول.
