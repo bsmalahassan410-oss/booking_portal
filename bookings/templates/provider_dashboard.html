@@ -65,6 +65,8 @@
                             </span>
                             <span class="d-flex align-items-center gap-2">
                                 <span class="badge bg-success rounded-pill">{{ service.price|floatformat:"-2" }} {% trans "EGP" %}</span>
+                                <a href="{% url 'edit_service' service.id %}" class="btn btn-sm btn-icon btn-outline-secondary"
+                                   title="{% trans 'Edit' %}" aria-label="{% trans 'Edit' %}">✏️</a>
                                 {% if service.booking_count == 0 %}
                                     <form method="POST" action="{% url 'delete_service' service.id %}" class="d-inline">
                                         {% csrf_token %}
@@ -103,6 +105,10 @@
                                     {% else %}
                                         <span class="badge bg-success">{% trans "Available" %}</span>
                                     {% endif %}
+                                    {% if slot.can_edit %}
+                                        <a href="{% url 'edit_time_slot' slot.id %}" class="btn btn-sm btn-icon btn-outline-secondary"
+                                           title="{% trans 'Edit' %}" aria-label="{% trans 'Edit' %}">✏️</a>
+                                    {% endif %}
                                     {% if slot.can_delete %}
                                         <form method="POST" action="{% url 'delete_time_slot' slot.id %}" class="d-inline">
                                             {% csrf_token %}
@@ -125,6 +131,27 @@
         <div class="col-lg-8">
             <div class="card p-4">
                 <h4 class="mb-3 text-success fw-bold">{% trans "Your bookings" %}</h4>
+
+                <!-- البحث والفلترة في الحجوزات (GET عشان النتيجة يبقى ليها لينك) -->
+                <form method="get" class="row g-2 mb-3 search-form" role="search">
+                    <div class="col-sm-6">
+                        <input type="search" name="q" value="{{ query }}" class="form-control"
+                               placeholder="{% trans 'Search by customer name or mobile...' %}" aria-label="{% trans 'Search' %}">
+                    </div>
+                    <div class="col-sm-3">
+                        <select name="status" class="form-select" aria-label="{% trans 'Status' %}">
+                            <option value="">{% trans "All bookings" %}</option>
+                            <option value="confirmed"{% if status == 'confirmed' %} selected{% endif %}>{% trans "Confirmed" %}</option>
+                            <option value="cancelled"{% if status == 'cancelled' %} selected{% endif %}>{% trans "Cancelled" %}</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-3 d-flex gap-2">
+                        <button type="submit" class="btn btn-success flex-grow-1">🔍 {% trans "Search" %}</button>
+                        {% if is_filtered %}
+                            <a href="{% url 'provider_dashboard' %}" class="btn btn-outline-secondary" title="{% trans 'Clear' %}">✖</a>
+                        {% endif %}
+                    </div>
+                </form>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle">
                         <thead>
@@ -159,7 +186,9 @@
                                 </tr>
                             {% empty %}
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted py-4">{% trans "No bookings yet." %}</td>
+                                    <td colspan="6" class="text-center text-muted py-4">
+                                        {% if is_filtered %}{% trans "No bookings match your search." %}{% else %}{% trans "No bookings yet." %}{% endif %}
+                                    </td>
                                 </tr>
                             {% endfor %}
                         </tbody>

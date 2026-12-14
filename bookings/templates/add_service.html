@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% trans "Add service" %}{% endblock %}
+{% block title %}{% if service %}{% trans "Edit service" %}{% else %}{% trans "Add service" %}{% endif %}{% endblock %}
 
 {% block content %}
 <div class="container">
     <div class="card form-card mt-4">
         <div class="card-header">
-            <h4 class="mb-0">{% trans "Add service" %}</h4>
+            <h4 class="mb-0">{% if service %}{% trans "Edit service" %}{% else %}{% trans "Add service" %}{% endif %}</h4>
         </div>
         <div class="card-body p-4">
 

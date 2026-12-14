@@ -25,6 +25,17 @@
     <!-- أصحاب الخدمات (من قاعدة البيانات) -->
     <section id="providers" class="mt-5">
         <h2 class="page-title text-center">{% trans "Service providers" %}</h2>
+
+        <form method="get" action="#providers" class="search-form mx-auto mb-4" role="search">
+            <div class="input-group">
+                <input type="search" name="q" value="{{ query }}" class="form-control"
+                       placeholder="{% trans 'Search by provider or service name...' %}" aria-label="{% trans 'Search' %}">
+                <button type="submit" class="btn btn-success">🔍 {% trans "Search" %}</button>
+                {% if query %}
+                    <a href="{% url 'home' %}#providers" class="btn btn-outline-secondary" title="{% trans 'Clear' %}">✖</a>
+                {% endif %}
+            </div>
+        </form>
         <div class="row g-4 justify-content-center">
             {% for provider in providers %}
                 <div class="col-sm-6 col-lg-4">
@@ -40,7 +51,9 @@
                     </div>
                 </div>
             {% empty %}
-                <p class="text-center text-muted">{% trans "No service providers yet." %}</p>
+                <p class="text-center text-muted">
+                    {% if query %}{% trans "No results for your search." %}{% else %}{% trans "No service providers yet." %}{% endif %}
+                </p>
             {% endfor %}
         </div>
     </section>

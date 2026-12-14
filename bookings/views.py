@@ -41,7 +41,15 @@ def home(request):
         .annotate(service_count=Count('services', distinct=True))
         .order_by('business_name')
     )
-    return render(request, 'home.html', {'providers': providers})
+    # البحث: بالاسم (عربي/إنجليزي) أو الوصف أو اسم خدمة
+    query = request.GET.get('q', '').strip()
+    if query:
+        providers = providers.filter(
+            Q(business_name__icontains=query) | Q(business_name_ar__icontains=query)
+            | Q(bio__icontains=query) | Q(bio_ar__icontains=query)
+            | Q(services__name__icontains=query) | Q(services__name_ar__icontains=query)
+        ).distinct()
+    return render(request, 'home.html', {'providers': providers, 'query': query})
 
 
 def provider_booking_page(request, slug):
@@ -155,10 +163,20 @@ def provider_dashboard(request):
         # ميعاد فاضي من غير أي حجوزات قديمة = ينفع يتمسح
         slot.has_started = _slot_has_started(slot)
         slot.can_delete = not slot.is_booked and slot.booking_count == 0
-    bookings = Booking.objects.filter(slot__provider=provider).select_related('slot', 'service').order_by('-created_at')
+        slot.can_edit = slot.can_delete and not slot.has_started
+    all_bookings = Booking.objects.filter(slot__provider=provider)
+
+    # البحث والفلترة في جدول الحجوزات: ?q=اسم أو موبايل  &status=confirmed/cancelled
+    query = request.GET.get('q', '').strip()
+    status = request.GET.get('status', '')
+    bookings = all_bookings.select_related('slot', 'service').order_by('-created_at')
+    if query:
+        bookings = bookings.filter(Q(customer_name__icontains=query) | Q(customer_phone__icontains=query))
+    if status in (Booking.STATUS_CONFIRMED, Booking.STATUS_CANCELLED):
+        bookings = bookings.filter(status=status)
 
     stats = {
-        'confirmed': bookings.filter(status=Booking.STATUS_CONFIRMED).count(),
+        'confirmed': all_bookings.filter(status=Booking.STATUS_CONFIRMED).count(),
         'available': provider.slots.filter(_upcoming_slots_filter(), is_booked=False).count(),
         'services': services.count(),
     }
@@ -168,19 +186,26 @@ def provider_dashboard(request):
         'slots': slots,
         'bookings': bookings,
         'stats': stats,
+        'query': query,
+        'status': status,
+        'is_filtered': bool(query or status),
     }
     return render(request, 'provider_dashboard.html', context)
 
 
-@login_required
-def add_time_slot(request):
-    try:
-        provider = request.user.serviceprovider
-    except ServiceProvider.DoesNotExist:
-        return redirect('admin:index')
-
+def _time_slot_form(request, provider, slot=None):
+    """فورم الميعاد المشترك بين الإضافة والتعديل.
+    slot=None يعني إضافة ميعاد جديد، وغير كده يعني تعديل الميعاد ده."""
     today, now_time = _now_local()
-    context = {'today': today.strftime('%Y-%m-%d')}
+    context = {'today': today.strftime('%Y-%m-%d'), 'slot': slot}
+
+    if slot is not None and request.method != 'POST':
+        # فتح صفحة التعديل: الفورم يتملي بالبيانات الحالية
+        context['form_data'] = {
+            'date': slot.date.strftime('%Y-%m-%d'),
+            'start_time': slot.start_time.strftime('%H:%M'),
+            'end_time': slot.end_time.strftime('%H:%M'),
+        }
 
     if request.method == 'POST':
         # البيانات اللي صاحب الخدمة كتبها، بنرجعها للفورم لو فيه خطأ
@@ -197,31 +222,52 @@ def add_time_slot(request):
             messages.error(request, _("Invalid date or time."))
             return render(request, 'add_time_slot.html', context)
 
+        # نفس الميعاد (لو تعديل) أو ميعاد جديد - overlapping_slots بتستثني الميعاد نفسه
+        candidate = slot or TimeSlot(provider=provider)
+        candidate.date, candidate.start_time, candidate.end_time = date_obj, start_time_obj, end_time_obj
+
         if end_time_obj <= start_time_obj:
             messages.error(request, _("End time must be after start time."))
         elif date_obj < today or (date_obj == today and start_time_obj <= now_time):
             messages.error(request, _("You cannot add an appointment in the past."))
-        elif TimeSlot(
-            provider=provider,
-            date=date_obj,
-            start_time=start_time_obj,
-            end_time=end_time_obj,
-        ).overlapping_slots().exists():
+        elif candidate.overlapping_slots().exists():
             messages.error(request, _("This appointment overlaps with an existing one."))
         else:
             try:
-                TimeSlot.objects.create(
-                    provider=provider,
-                    date=date_obj,
-                    start_time=start_time_obj,
-                    end_time=end_time_obj,
-                )
-                messages.success(request, _("Appointment added successfully."))
+                candidate.save()
+                if slot is None:
+                    messages.success(request, _("Appointment added successfully."))
+                else:
+                    messages.success(request, _("Appointment updated successfully."))
                 return redirect('provider_dashboard')
             except IntegrityError:
                 messages.error(request, _("This appointment already exists."))
 
     return render(request, 'add_time_slot.html', context)
+
+
+@login_required
+def add_time_slot(request):
+    try:
+        provider = request.user.serviceprovider
+    except ServiceProvider.DoesNotExist:
+        return redirect('admin:index')
+    return _time_slot_form(request, provider)
+
+
+@login_required
+def edit_time_slot(request, slot_id):
+    try:
+        provider = request.user.serviceprovider
+    except ServiceProvider.DoesNotExist:
+        return redirect('admin:index')
+
+    slot = get_object_or_404(TimeSlot, id=slot_id, provider=provider)
+    if slot.is_booked or slot.bookings.exists():
+        # تغيير ميعاد عليه حجز هيلخبط العميل اللي حجز، فمش مسموح
+        messages.error(request, _("This appointment has bookings, so it cannot be edited."))
+        return redirect('provider_dashboard')
+    return _time_slot_form(request, provider, slot)
 
 
 @login_required
@@ -257,6 +303,24 @@ def add_service(request):
         return redirect('provider_dashboard')
 
     return render(request, 'add_service.html', {'form': form})
+
+
+@login_required
+def edit_service(request, service_id):
+    try:
+        provider = request.user.serviceprovider
+    except ServiceProvider.DoesNotExist:
+        return redirect('admin:index')
+
+    service = get_object_or_404(Service, id=service_id, provider=provider)
+    # instance=service: نفس الفورم بتاع الإضافة، بس بيعدّل الخدمة الموجودة بدل ما يعمل جديدة
+    form = ServiceForm(request.POST or None, instance=service)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, _("Service updated successfully."))
+        return redirect('provider_dashboard')
+
+    return render(request, 'add_service.html', {'form': form, 'service': service})
 
 
 @login_required

@@ -499,3 +499,106 @@ class SlotDeleteTests(BaseTestCase):
         self.login()
         stats = self.client.get('/dashboard/').context['stats']
         self.assertEqual(stats, {'confirmed': 1, 'available': 0, 'services': 1})
+
+
+class EditTests(BaseTestCase):
+
+    def test_edit_service(self):
+        self.login()
+        response = self.client.post(f'/dashboard/edit-service/{self.service.id}/', {
+            'name': 'Session Plus', 'name_ar': 'جلسة بلس', 'price': '350', 'duration_minutes': 90,
+        })
+        self.assertRedirects(response, '/dashboard/')
+        self.service.refresh_from_db()
+        self.assertEqual((self.service.name, self.service.price, self.service.duration_minutes), ('Session Plus', 350, 90))
+        self.assertEqual(Service.objects.count(), 1)  # اتعدلت، مش اتعمل واحدة جديدة
+
+    def test_edit_service_form_prefilled(self):
+        self.login()
+        response = self.client.get(f'/dashboard/edit-service/{self.service.id}/')
+        self.assertContains(response, 'value="Session"')
+
+    def test_cannot_edit_other_providers_service(self):
+        other_user = User.objects.create_user('other', password='pass12345')
+        other = ServiceProvider.objects.create(user=other_user, business_name='Other', slug='other')
+        foreign = Service.objects.create(provider=other, name='Foreign', price=100)
+        self.login()
+        response = self.client.get(f'/dashboard/edit-service/{foreign.id}/')
+        self.assertEqual(response.status_code, 404)
+
+    def test_edit_free_slot(self):
+        self.login()
+        response = self.client.post(f'/dashboard/edit-slot/{self.slot.id}/', {
+            'date': self.tomorrow.strftime('%Y-%m-%d'), 'start_time': '10:30', 'end_time': '11:30',
+        })
+        self.assertRedirects(response, '/dashboard/')
+        self.slot.refresh_from_db()
+        self.assertEqual(self.slot.start_time, datetime.time(10, 30))
+        self.assertEqual(TimeSlot.objects.count(), 1)
+
+    def test_edit_slot_form_prefilled(self):
+        self.login()
+        response = self.client.get(f'/dashboard/edit-slot/{self.slot.id}/')
+        self.assertContains(response, 'value="10:00"')
+
+    def test_edit_slot_overlap_rejected(self):
+        TimeSlot.objects.create(provider=self.provider, date=self.tomorrow,
+                                start_time=datetime.time(12, 0), end_time=datetime.time(13, 0))
+        self.login()
+        self.client.post(f'/dashboard/edit-slot/{self.slot.id}/', {
+            'date': self.tomorrow.strftime('%Y-%m-%d'), 'start_time': '11:30', 'end_time': '12:30',
+        })
+        self.slot.refresh_from_db()
+        self.assertEqual(self.slot.start_time, datetime.time(10, 0))  # ماتغيرش
+
+    def test_booked_slot_cannot_be_edited(self):
+        self.book()
+        self.login()
+        response = self.client.post(f'/dashboard/edit-slot/{self.slot.id}/', {
+            'date': self.tomorrow.strftime('%Y-%m-%d'), 'start_time': '15:00', 'end_time': '16:00',
+        })
+        self.assertRedirects(response, '/dashboard/')
+        self.slot.refresh_from_db()
+        self.assertEqual(self.slot.start_time, datetime.time(10, 0))
+
+
+class SearchTests(BaseTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.book()  # حجز Ali 01012345678
+        second = TimeSlot.objects.create(provider=self.provider, date=self.tomorrow,
+                                         start_time=datetime.time(12, 0), end_time=datetime.time(13, 0))
+        self.client.post(f'/book/slot/{second.id}/', {'name': 'Mona', 'phone': '01198765432', 'service': self.service.id})
+        Booking.objects.get(customer_name='Mona').cancel()
+        self.login()
+
+    def names(self, url):
+        return [b.customer_name for b in self.client.get(url).context['bookings']]
+
+    def test_search_bookings_by_name(self):
+        self.assertEqual(self.names('/dashboard/?q=ali'), ['Ali'])
+
+    def test_search_bookings_by_phone(self):
+        self.assertEqual(self.names('/dashboard/?q=0119'), ['Mona'])
+
+    def test_filter_bookings_by_status(self):
+        self.assertEqual(self.names('/dashboard/?status=cancelled'), ['Mona'])
+        self.assertEqual(self.names('/dashboard/?status=confirmed'), ['Ali'])
+
+    def test_search_no_results_message(self):
+        response = self.client.get('/dashboard/?q=nobody')
+        self.assertContains(response, 'لا توجد حجوزات مطابقة للبحث.')
+
+    def test_stats_not_affected_by_search(self):
+        stats = self.client.get('/dashboard/?q=nobody').context['stats']
+        self.assertEqual(stats['confirmed'], 1)
+
+    def test_search_providers_on_home(self):
+        other_user = User.objects.create_user('photo', password='pass12345')
+        ServiceProvider.objects.create(user=other_user, business_name='Studio Photo', slug='studio')
+        response = self.client.get('/?q=studio')
+        self.assertEqual([p.slug for p in response.context['providers']], ['studio'])
+        # البحث باسم خدمة بيرجّع صاحبها
+        response = self.client.get('/?q=session')
+        self.assertEqual([p.slug for p in response.context['providers']], ['coach'])

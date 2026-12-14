@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% trans "Add new appointment" %}{% endblock %}
+{% block title %}{% if slot %}{% trans "Edit appointment" %}{% else %}{% trans "Add new appointment" %}{% endif %}{% endblock %}
 
 {% block content %}
 <div class="container">
     <div class="card form-card mt-4">
         <div class="card-header">
-            <h4 class="mb-0">{% trans "Add new appointment" %}</h4>
+            <h4 class="mb-0">{% if slot %}{% trans "Edit appointment" %}{% else %}{% trans "Add new appointment" %}{% endif %}</h4>
         </div>
         <div class="card-body p-4">
 

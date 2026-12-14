@@ -394,3 +394,43 @@ msgstr[2] "خدمتان"
 msgstr[3] "%(counter)s خدمات"
 msgstr[4] "%(counter)s خدمة"
 msgstr[5] "%(counter)s خدمة"
+
+
+msgid "Appointment updated successfully."
+msgstr "تم تعديل الموعد بنجاح."
+
+msgid "This appointment has bookings, so it cannot be edited."
+msgstr "لا يمكن تعديل هذا الموعد لأن عليه حجوزات."
+
+msgid "Service updated successfully."
+msgstr "تم تعديل الخدمة بنجاح."
+
+msgid "Edit appointment"
+msgstr "تعديل الموعد"
+
+msgid "Edit service"
+msgstr "تعديل الخدمة"
+
+msgid "Edit"
+msgstr "تعديل"
+
+msgid "Search"
+msgstr "بحث"
+
+msgid "Search by customer name or mobile..."
+msgstr "ابحث باسم العميل أو رقم الموبايل..."
+
+msgid "All bookings"
+msgstr "كل الحجوزات"
+
+msgid "Clear"
+msgstr "مسح البحث"
+
+msgid "No bookings match your search."
+msgstr "لا توجد حجوزات مطابقة للبحث."
+
+msgid "Search by provider or service name..."
+msgstr "ابحث باسم مقدم الخدمة أو الخدمة..."
+
+msgid "No results for your search."
+msgstr "لا توجد نتائج مطابقة للبحث."
