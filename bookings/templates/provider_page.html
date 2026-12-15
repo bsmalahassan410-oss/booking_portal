@@ -38,14 +38,23 @@
         <!-- المواعيد -->
         <div class="col-md-7">
             <div class="card p-4">
-                <h3 class="mb-4 text-success fw-bold">{% trans "Available Appointments" %}</h3>
+                <h3 class="mb-4 text-success fw-bold">{% trans "Appointments" %}</h3>
                 <div class="row">
-                    {% for slot in available_slots %}
+                    {% if slots and not has_available %}
+                        <p class="text-center text-muted">{% trans "All appointments are booked right now." %}</p>
+                    {% endif %}
+                    {% for slot in slots %}
                         <div class="col-md-6">
-                            <div class="slot-btn">
+                            <div class="slot-btn{% if slot.is_booked %} slot-taken{% endif %}">
                                 <strong>📅 {{ slot.date|date:"Y-m-d" }}</strong><br>
                                 {% trans "From" %} {{ slot.start_time|time:"H:i" }} {% trans "to" %} {{ slot.end_time|time:"H:i" }}
-                                <a href="{% url 'book_slot' slot.id %}" class="btn btn-success w-100 fw-bold mt-2">{% trans "Book now" %}</a>
+                                {% if not slot.is_booked %}
+                                    <a href="{% url 'book_slot' slot.id %}" class="btn btn-success w-100 fw-bold mt-2">{% trans "Book now" %}</a>
+                                {% elif slot.confirmed_count %}
+                                    <span class="slot-state">🔒 {% trans "Booked" %}</span>
+                                {% else %}
+                                    <span class="slot-state">⏳ {% trans "Being booked" %}</span>
+                                {% endif %}
                             </div>
                         </div>
                     {% empty %}

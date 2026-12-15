@@ -77,6 +77,13 @@
         {% block content %}{% endblock %}
     </main>
 
+    <!-- ===== زرار واتساب العائم: رقم صاحب الخدمة لو الصفحة بعتته، وإلا رقم الدعم العام ===== -->
+    {% if page_whatsapp_url or support_whatsapp_url %}
+        <a href="{% if page_whatsapp_url %}{{ page_whatsapp_url }}{% else %}{{ support_whatsapp_url }}{% endif %}"
+           class="whatsapp-float" target="_blank" rel="noopener"
+           aria-label="{% trans 'Help on WhatsApp' %}">💬<span class="wa-label"> {% trans "Help on WhatsApp" %}</span></a>
+    {% endif %}
+
     <!-- ===== الفوتر ===== -->
     <footer class="site-footer">
         <div class="container text-center">

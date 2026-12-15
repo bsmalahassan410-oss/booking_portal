@@ -6,6 +6,8 @@
 {% block content %}
 {% trans "Are you sure you want to cancel this booking?" as confirm_cancel %}
 {% trans "Delete this appointment?" as confirm_delete_slot %}
+{% trans "Did you receive the transfer? The booking will be confirmed." as confirm_accept %}
+{% trans "Reject this booking and make the appointment available again?" as confirm_reject %}
 {% trans "Delete this service?" as confirm_delete_service %}
 {% trans "Copied!" as copied_text %}
 
@@ -15,19 +17,25 @@
 
     <!-- إحصائيات سريعة -->
     <div class="row g-3 mb-1">
-        <div class="col-4">
+        <div class="col-6 col-md-3">
+            <div class="card stat-card{% if stats.pending %} stat-alert{% endif %}">
+                <div class="stat-number">{{ stats.pending }}</div>
+                <div class="stat-label">{% trans "Under review" %}</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
             <div class="card stat-card">
                 <div class="stat-number">{{ stats.confirmed }}</div>
                 <div class="stat-label">{% trans "Confirmed bookings" %}</div>
             </div>
         </div>
-        <div class="col-4">
+        <div class="col-6 col-md-3">
             <div class="card stat-card">
                 <div class="stat-number">{{ stats.available }}</div>
                 <div class="stat-label">{% trans "Available appointments" %}</div>
             </div>
         </div>
-        <div class="col-4">
+        <div class="col-6 col-md-3">
             <div class="card stat-card">
                 <div class="stat-number">{{ stats.services }}</div>
                 <div class="stat-label">{% trans "Services" %}</div>
@@ -43,6 +51,14 @@
                    value="{{ request.scheme }}://{{ request.get_host }}{% url 'provider_booking' provider.slug %}">
             <button type="button" id="copyBtn" class="btn btn-success fw-bold text-nowrap"
                     data-copied="{{ copied_text }}">{% trans "Copy" %}</button>
+        </div>
+        <div class="mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            {% if provider.accepts_payment %}
+                <span>💳 {% trans "Customers pay by transfer before you confirm." %}</span>
+            {% else %}
+                <span class="text-danger">💳 {% trans "Add your transfer number so customers can pay when booking." %}</span>
+            {% endif %}
+            <a href="{% url 'payment_settings' %}" class="btn btn-sm btn-outline-success fw-bold">{% trans "Payment and contact settings" %}</a>
         </div>
     </div>
 
@@ -141,8 +157,9 @@
                     <div class="col-sm-3">
                         <select name="status" class="form-select" aria-label="{% trans 'Status' %}">
                             <option value="">{% trans "All bookings" %}</option>
-                            <option value="confirmed"{% if status == 'confirmed' %} selected{% endif %}>{% trans "Confirmed" %}</option>
-                            <option value="cancelled"{% if status == 'cancelled' %} selected{% endif %}>{% trans "Cancelled" %}</option>
+                            {% for value, label in status_choices %}
+                                <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
                         </select>
                     </div>
                     <div class="col-sm-3 d-flex gap-2">
@@ -161,32 +178,54 @@
                                 <th>{% trans "Service" %}</th>
                                 <th>{% trans "Date" %}</th>
                                 <th>{% trans "Time" %}</th>
+                                <th>{% trans "Payment" %}</th>
                                 <th>{% trans "Action" %}</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for booking in bookings %}
-                                <tr{% if not booking.is_confirmed %} class="booking-cancelled"{% endif %}>
+                                <tr{% if booking.is_pending %} class="booking-pending"{% elif not booking.is_active %} class="booking-cancelled"{% endif %}>
                                     <td class="fw-bold">{{ booking.customer_name }}</td>
                                     <td><a href="tel:{{ booking.customer_phone }}" dir="ltr" class="phone-link">{{ booking.customer_phone }}</a></td>
                                     <td>{{ booking.service.display_name }}</td>
                                     <td class="text-nowrap">{{ booking.slot.date|date:"Y-m-d" }}</td>
                                     <td>{{ booking.slot.start_time|time:"H:i" }}</td>
+                                    <td class="small">
+                                        {% if booking.payment_method %}
+                                            <span class="text-nowrap">{{ booking.get_payment_method_display }} · {{ booking.amount|floatformat:"-2" }} {% trans "EGP" %}</span><br>
+                                            <bdi dir="ltr">{{ booking.transfer_from }}</bdi><br>
+                                            <a href="{% url 'booking_receipt' booking.id %}" target="_blank" rel="noopener">{% trans "View receipt" %}</a>
+                                        {% else %}-{% endif %}
+                                    </td>
                                     <td>
-                                        {% if booking.is_confirmed %}
+                                        <div class="d-flex flex-wrap gap-1 align-items-center">
+                                        <span class="badge {% if booking.is_confirmed %}bg-success{% elif booking.is_active %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ booking.get_status_display }}</span>
+                                        {% if booking.is_pending %}
+                                            <form method="POST" action="{% url 'confirm_booking' booking.id %}">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm btn-success text-nowrap"
+                                                        onclick="return confirm('{{ confirm_accept|escapejs }}')">{% trans "Confirm" %}</button>
+                                            </form>
+                                            <form method="POST" action="{% url 'reject_booking' booking.id %}">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap"
+                                                        onclick="return confirm('{{ confirm_reject|escapejs }}')">{% trans "Reject" %}</button>
+                                            </form>
+                                        {% elif booking.is_active %}
                                             <form method="POST" action="{% url 'cancel_booking' booking.id %}" class="d-inline">
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap"
                                                         onclick="return confirm('{{ confirm_cancel|escapejs }}')">{% trans "Cancel" %} ❌</button>
                                             </form>
-                                        {% else %}
-                                            <span class="badge bg-secondary">{% trans "Cancelled" %}</span>
                                         {% endif %}
+                                        <a href="{{ booking.whatsapp_url }}" target="_blank" rel="noopener"
+                                           class="btn btn-sm btn-outline-success text-nowrap">💬 {% trans "WhatsApp" %}</a>
+                                        </div>
                                     </td>
                                 </tr>
                             {% empty %}
                                 <tr>
-                                    <td colspan="6" class="text-center text-muted py-4">
+                                    <td colspan="7" class="text-center text-muted py-4">
                                         {% if is_filtered %}{% trans "No bookings match your search." %}{% else %}{% trans "No bookings yet." %}{% endif %}
                                     </td>
                                 </tr>

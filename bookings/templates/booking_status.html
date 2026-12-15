@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Booking status" %}{% endblock %}
+{% block main_class %}center-page{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="card form-card p-4 text-center">
+        {% if booking.status == 'pending' %}
+            <div class="success-icon">⏳</div>
+            <h3 class="fw-bold text-success mt-2">{% trans "Your booking is under review" %}</h3>
+            <p class="mt-2">{% trans "Thank you" %} <strong>{{ booking.customer_name }}</strong>.
+                {% trans "The appointment is held for you, and we will message you on WhatsApp once it is confirmed." %}</p>
+        {% elif booking.status == 'confirmed' %}
+            <div class="success-icon">✅</div>
+            <h3 class="fw-bold text-success mt-2">{% trans "Your booking is confirmed" %}</h3>
+            <p class="mt-2">{% trans "Thank you" %} <strong>{{ booking.customer_name }}</strong></p>
+        {% elif booking.status == 'awaiting_payment' %}
+            <div class="success-icon">💳</div>
+            <h3 class="fw-bold mt-2">{% trans "Payment is not complete yet" %}</h3>
+        {% elif booking.status == 'rejected' %}
+            <div class="success-icon">⚠️</div>
+            <h3 class="fw-bold text-danger mt-2">{% trans "We could not confirm the transfer" %}</h3>
+            <p class="mt-2">{% trans "If you did transfer the amount, contact us and we will solve it." %}</p>
+        {% elif booking.status == 'cancelled' %}
+            <div class="success-icon">❌</div>
+            <h3 class="fw-bold mt-2">{% trans "This booking was cancelled" %}</h3>
+        {% else %}
+            <div class="success-icon">⌛</div>
+            <h3 class="fw-bold mt-2">{% trans "The payment time limit ended" %}</h3>
+            <p class="mt-2">{% trans "If you did transfer the amount, contact us and we will solve it." %}</p>
+        {% endif %}
+
+        <div class="alert alert-info fw-bold">
+            🔖 {% trans "Booking no." %} {{ booking.id }}<br>
+            💼 {{ booking.service.display_name }}<br>
+            📅 {{ booking.slot.date|date:"Y-m-d" }}<br>
+            ⏰ {% trans "From" %} {{ booking.slot.start_time|time:"H:i" }} {% trans "to" %} {{ booking.slot.end_time|time:"H:i" }}
+        </div>
+
+        {% if booking.is_active %}
+            <p class="text-muted small">{% trans "Save this page's link to follow your booking at any time." %}</p>
+        {% endif %}
+        {% if can_pay %}
+            <a href="{% url 'booking_payment' booking.token %}" class="btn btn-success w-100 mb-2">{% trans "Go to payment" %}</a>
+        {% endif %}
+        {% if booking.is_active and cancel_whatsapp_url %}
+            <a href="{{ cancel_whatsapp_url }}" target="_blank" rel="noopener" class="btn btn-outline-danger w-100 mb-2">{% trans "Request cancellation on WhatsApp" %}</a>
+        {% endif %}
+        <a href="{% url 'provider_booking' booking.slot.provider.slug %}" class="btn btn-outline-secondary w-100">{% trans "Back to" %} {{ booking.slot.provider.display_name }}</a>
+    </div>
+</div>
+{% endblock %}

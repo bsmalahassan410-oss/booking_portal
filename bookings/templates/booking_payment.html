@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Payment" %}{% endblock %}
+
+{% block content %}
+{% trans "Copied!" as copied_text %}
+<div class="container">
+    <div class="card form-card mt-4">
+        <div class="card-header">
+            <h3 class="mb-0">{% trans "Transfer to complete your booking" %}</h3>
+        </div>
+        <div class="card-body p-4">
+
+            <div class="alert alert-info text-center">
+                💼 {{ booking.service.display_name }}<br>
+                📅 {{ booking.slot.date|date:"Y-m-d" }} · ⏰ {{ booking.slot.start_time|time:"H:i" }}
+                <div class="pay-amount">{{ booking.amount|floatformat:"-2" }} {% trans "EGP" %}</div>
+            </div>
+
+            {% if booking.status == 'awaiting_payment' %}
+                <div class="alert alert-warning text-center">
+                    ⏳ {% trans "This appointment is held for you until" %} <strong>{{ booking.hold_expires_at|time:"H:i" }}</strong>
+                </div>
+            {% else %}
+                <div class="alert alert-warning text-center">
+                    {% trans "The time limit ended, but the appointment is still available. Send the transfer details now to book it." %}
+                </div>
+            {% endif %}
+
+            <h4 class="h6 fw-bold">1. {% trans "Transfer the amount to" %}</h4>
+            {% if provider.vodafone_cash_number %}
+                <div class="pay-account">
+                    <span>{% trans "Vodafone Cash" %}</span>
+                    <bdi dir="ltr" class="fw-bold">{{ provider.vodafone_cash_number }}</bdi>
+                    <button type="button" class="btn btn-sm btn-outline-success js-copy" data-copy="{{ provider.vodafone_cash_number }}"
+                            data-copied="{{ copied_text }}">{% trans "Copy" %}</button>
+                </div>
+            {% endif %}
+            {% if provider.instapay_address %}
+                <div class="pay-account">
+                    <span>{% trans "InstaPay" %}</span>
+                    <bdi dir="ltr" class="fw-bold">{{ provider.instapay_address }}</bdi>
+                    <button type="button" class="btn btn-sm btn-outline-success js-copy" data-copy="{{ provider.instapay_address }}"
+                            data-copied="{{ copied_text }}">{% trans "Copy" %}</button>
+                </div>
+            {% endif %}
+
+            <h4 class="h6 fw-bold mt-4">2. {% trans "Send us the transfer details" %}</h4>
+            <form method="POST" enctype="multipart/form-data" novalidate>
+                {% csrf_token %}
+                {% include "partials/form_fields.html" %}
+                <button type="submit" class="btn btn-success w-100 fs-5">{% trans "Send for review" %}</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // نسخ رقم التحويل
+    document.querySelectorAll('.js-copy').forEach(function (btn) {
+        var original = btn.textContent;
+        btn.addEventListener('click', function () {
+            if (!navigator.clipboard) { return; }
+            navigator.clipboard.writeText(btn.dataset.copy).then(function () {
+                btn.textContent = btn.dataset.copied;
+                setTimeout(function () { btn.textContent = original; }, 2000);
+            });
+        });
+    });
+</script>
+{% endblock %}

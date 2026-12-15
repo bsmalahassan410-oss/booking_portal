@@ -1,4 +1,6 @@
 from django.contrib import admin, messages
+from django.urls import reverse
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _, ngettext
 
 from .models import ServiceProvider, Service, TimeSlot, Booking
@@ -39,14 +41,16 @@ class BookingAdmin(admin.ModelAdmin):
     date_hierarchy = 'created_at'
     ordering = ('-created_at',)
     list_select_related = ('slot__provider', 'service')
-    actions = ['cancel_selected_bookings']
+    actions = ['confirm_selected_bookings', 'reject_selected_bookings', 'cancel_selected_bookings']
+    # الإيصال بيتفتح من لينك محمي، مش من لينك عام
+    exclude = ('receipt',)
 
     def get_readonly_fields(self, request, obj=None):
         # بعد إنشاء الحجز: مينفعش نغيّر الميعاد أو الحالة باليد
         # (الإلغاء بيتم من الأكشن، عشان الميعاد يرجع متاح صح)
         if obj is not None:
-            return ('slot', 'status', 'created_at')
-        return ('status', 'created_at')
+            return ('slot', 'status', 'amount', 'payment_method', 'transfer_from', 'receipt_link', 'created_at')
+        return ('status', 'amount', 'payment_method', 'transfer_from', 'receipt_link', 'created_at')
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         # عند إضافة حجز جديد: نعرض المواعيد الفاضية بس
@@ -54,18 +58,32 @@ class BookingAdmin(admin.ModelAdmin):
             kwargs['queryset'] = TimeSlot.objects.filter(is_booked=False).select_related('provider')
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
+    @admin.display(description=_("Transfer receipt"))
+    def receipt_link(self, obj):
+        if not obj.receipt:
+            return '-'
+        return format_html('<a href="{}" target="_blank">{}</a>',
+                           reverse('booking_receipt', args=[obj.pk]), _("View receipt"))
+
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
         if not change and obj.is_confirmed:
             # حجز جديد من الأدمن: نعلّم الميعاد إنه محجوز
             TimeSlot.objects.filter(pk=obj.slot_id).update(is_booked=True)
 
-    @admin.action(description=_("Cancel selected bookings"))
+    @admin.action(description=_("Confirm selected bookings"), permissions=['change'])
+    def confirm_selected_bookings(self, request, queryset):
+        count = sum(booking.confirm() for booking in queryset)
+        self.message_user(request, _("Confirmed: %(count)d") % {'count': count}, messages.SUCCESS)
+
+    @admin.action(description=_("Reject selected bookings"), permissions=['change'])
+    def reject_selected_bookings(self, request, queryset):
+        count = sum(booking.reject() for booking in queryset)
+        self.message_user(request, _("Rejected: %(count)d") % {'count': count}, messages.SUCCESS)
+
+    @admin.action(description=_("Cancel selected bookings"), permissions=['change'])
     def cancel_selected_bookings(self, request, queryset):
-        count = 0
-        for booking in queryset.filter(status=Booking.STATUS_CONFIRMED):
-            booking.cancel()
-            count += 1
+        count = sum(booking.cancel() for booking in queryset)
         self.message_user(
             request,
             ngettext("%(count)d booking cancelled.", "%(count)d bookings cancelled.", count) % {'count': count},

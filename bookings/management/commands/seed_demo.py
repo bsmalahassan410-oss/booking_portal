@@ -38,6 +38,9 @@ class Command(BaseCommand):
                 'bio': 'Certified fitness coach. Book your session now.',
                 'bio_ar': 'مدرب لياقة بدنية معتمد، احجز جلستك الآن.',
                 'slug': 'muhamed-coach',
+                # رقم وهمي للتجربة على الجهاز بس. على السيرفر صاحب الخدمة بيكتب رقمه الحقيقي
+                **({'vodafone_cash_number': '01000000000', 'whatsapp_number': '01000000000'}
+                   if settings.DEBUG else {}),
             },
         )
 

@@ -46,7 +46,7 @@
                     <div class="form-text">{{ phone_hint }}</div>
                 </div>
 
-                <button type="submit" class="btn btn-success w-100 fs-5">{% trans "Confirm booking" %} ✅</button>
+                <button type="submit" class="btn btn-success w-100 fs-5">{% if slot.provider.accepts_payment %}{% trans "Continue to payment" %}{% else %}{% trans "Send booking request" %}{% endif %}</button>
             </form>
         </div>
     </div>

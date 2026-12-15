@@ -1,10 +1,15 @@
 import datetime
+import io
+import tempfile
+import uuid
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.utils import timezone, translation
+from PIL import Image
 
 from .models import ServiceProvider, Service, TimeSlot, Booking
 
@@ -44,8 +49,11 @@ class BookingTests(BaseTestCase):
 
     def test_successful_booking(self):
         response = self.book()
-        # بعد الحجز بيحصل redirect لصفحة التأكيد (نمط Post/Redirect/Get)
-        self.assertRedirects(response, '/book/success/')
+        # بعد الحجز بيحصل redirect لصفحة متابعة الحجز (نمط Post/Redirect/Get)
+        booking = Booking.objects.get(slot=self.slot)
+        self.assertRedirects(response, f'/book/status/{booking.token}/')
+        # المدرب مش كاتب رقم تحويل، فالحجز بيروح للمراجعة على طول
+        self.assertEqual(booking.status, Booking.STATUS_PENDING)
         self.assertEqual(Booking.objects.filter(slot=self.slot).count(), 1)
         self.slot.refresh_from_db()
         self.assertTrue(self.slot.is_booked)
@@ -89,10 +97,11 @@ class BookingTests(BaseTestCase):
         self.book({'name': 'Ali', 'phone': '01012345678', 'service': foreign.id})
         self.assertEqual(Booking.objects.count(), 0)
 
-    def test_booked_slot_hidden_from_public_page(self):
+    def test_booked_slot_not_bookable_on_public_page(self):
         self.book()
         response = self.client.get('/book/coach/')
-        self.assertEqual(list(response.context['available_slots']), [])
+        self.assertFalse(response.context['has_available'])
+        self.assertNotContains(response, f'/book/slot/{self.slot.id}/')
 
     def test_past_slots_hidden_from_public_page(self):
         TimeSlot.objects.create(
@@ -102,21 +111,19 @@ class BookingTests(BaseTestCase):
             end_time=datetime.time(10, 0),
         )
         response = self.client.get('/book/coach/')
-        slots = list(response.context['available_slots'])
+        slots = list(response.context['slots'])
         self.assertEqual(slots, [self.slot])
 
-    def test_success_page_survives_refresh(self):
-        """الـ Refresh لصفحة التأكيد بيعرض نفس الحجز، من غير رسالة خطأ"""
+    def test_status_page_survives_refresh(self):
+        """الـ Refresh لصفحة المتابعة بيعرض نفس الحجز، من غير رسالة خطأ"""
         self.book()
+        url = f'/book/status/{Booking.objects.get().token}/'
         for _ in range(2):
-            response = self.client.get('/book/success/')
-            self.assertEqual(response.status_code, 200)
-            self.assertContains(response, 'Ali')
+            self.assertContains(self.client.get(url), 'Ali')
         self.assertEqual(Booking.objects.count(), 1)
 
-    def test_success_page_without_booking_redirects_home(self):
-        response = self.client.get('/book/success/')
-        self.assertRedirects(response, '/')
+    def test_status_page_unknown_token(self):
+        self.assertEqual(self.client.get(f'/book/status/{uuid.uuid4()}/').status_code, 404)
 
     def test_past_slot_cannot_be_booked(self):
         """مينفعش حد يحجز ميعاد فات حتى لو معاه اللينك"""
@@ -144,7 +151,7 @@ class BookingTests(BaseTestCase):
             end_time=datetime.time(0, 30),
         )
         response = self.client.get('/book/coach/')
-        self.assertEqual(list(response.context['available_slots']), [self.slot])
+        self.assertEqual(list(response.context['slots']), [self.slot])
 
     def test_form_keeps_values_after_error(self):
         """لو الموبايل غلط، الاسم والخدمة يفضلوا مكتوبين في الفورم"""
@@ -170,9 +177,9 @@ class CancelTests(BaseTestCase):
         # الميعاد يتحجز تاني من غير أي خطأ
         self.client.logout()
         response = self.book({'name': 'Omar', 'phone': '01112345678', 'service': self.service.id})
-        self.assertRedirects(response, '/book/success/')
-        confirmed = Booking.objects.get(slot=self.slot, status=Booking.STATUS_CONFIRMED)
-        self.assertEqual(confirmed.customer_name, 'Omar')
+        self.assertEqual(response.status_code, 302)
+        pending = Booking.objects.get(slot=self.slot, status=Booking.STATUS_PENDING)
+        self.assertEqual(pending.customer_name, 'Omar')
         self.assertEqual(Booking.objects.filter(slot=self.slot).count(), 2)  # الملغي + الجديد
 
     def test_cancelled_booking_shown_in_dashboard(self):
@@ -183,12 +190,13 @@ class CancelTests(BaseTestCase):
         self.assertContains(response, 'Ali')
         self.assertContains(response, 'bg-secondary')  # شارة "ملغي"
 
-    def test_success_page_hidden_after_cancel(self):
-        """لو صاحب الخدمة لغى الحجز، صفحة التأكيد ماتعرضوش كأنه مؤكد"""
+    def test_status_page_shows_cancelled(self):
+        """لو صاحب الخدمة لغى الحجز، العميل يشوف إنه اتلغى"""
         self.book()
-        Booking.objects.get(slot=self.slot).cancel()
-        response = self.client.get('/book/success/')
-        self.assertRedirects(response, '/')
+        booking = Booking.objects.get(slot=self.slot)
+        booking.cancel()
+        response = self.client.get(f'/book/status/{booking.token}/')
+        self.assertContains(response, 'تم إلغاء هذا الحجز')
 
     def test_cancel_requires_post(self):
         self.book()
@@ -196,7 +204,7 @@ class CancelTests(BaseTestCase):
         self.login()
         self.client.get(f'/dashboard/cancel-booking/{booking.id}/')
         booking.refresh_from_db()
-        self.assertTrue(booking.is_confirmed)
+        self.assertTrue(booking.is_active)
 
     def test_provider_cannot_cancel_other_providers_booking(self):
         self.book()
@@ -209,7 +217,7 @@ class CancelTests(BaseTestCase):
         response = self.client.post(f'/dashboard/cancel-booking/{booking.id}/')
         self.assertEqual(response.status_code, 404)
         booking.refresh_from_db()
-        self.assertTrue(booking.is_confirmed)
+        self.assertTrue(booking.is_active)
 
 
 class ModelRulesTests(BaseTestCase):
@@ -496,9 +504,10 @@ class SlotDeleteTests(BaseTestCase):
 
     def test_dashboard_stats(self):
         self.book()
+        Booking.objects.get().confirm()
         self.login()
         stats = self.client.get('/dashboard/').context['stats']
-        self.assertEqual(stats, {'confirmed': 1, 'available': 0, 'services': 1})
+        self.assertEqual(stats, {'pending': 0, 'confirmed': 1, 'available': 0, 'services': 1})
 
 
 class EditTests(BaseTestCase):
@@ -567,6 +576,7 @@ class SearchTests(BaseTestCase):
     def setUp(self):
         super().setUp()
         self.book()  # حجز Ali 01012345678
+        Booking.objects.get().confirm()
         second = TimeSlot.objects.create(provider=self.provider, date=self.tomorrow,
                                          start_time=datetime.time(12, 0), end_time=datetime.time(13, 0))
         self.client.post(f'/book/slot/{second.id}/', {'name': 'Mona', 'phone': '01198765432', 'service': self.service.id})
@@ -602,3 +612,191 @@ class SearchTests(BaseTestCase):
         # البحث باسم خدمة بيرجّع صاحبها
         response = self.client.get('/?q=session')
         self.assertEqual([p.slug for p in response.context['providers']], ['coach'])
+
+
+def image_file(name='shot.png', size=(60, 40), fmt='PNG'):
+    buffer = io.BytesIO()
+    Image.new('RGB', size, 'white').save(buffer, fmt)
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type='image/png')
+
+
+class PaymentTests(BaseTestCase):
+    """الدفع ومراجعة الحجز"""
+
+    def setUp(self):
+        super().setUp()
+        media = tempfile.TemporaryDirectory()
+        self.addCleanup(media.cleanup)
+        override = override_settings(MEDIA_ROOT=media.name)
+        override.enable()
+        self.addCleanup(override.disable)
+        self.provider.vodafone_cash_number = '01011111111'
+        self.provider.whatsapp_number = '01022222222'
+        self.provider.save()
+
+    def start(self):
+        self.response = self.book()
+        return Booking.objects.latest('id')
+
+    def pay(self, booking, **changes):
+        data = {'payment_method': 'vodafone_cash', 'transfer_from': '01033333333', 'receipt': image_file()}
+        data.update(changes)
+        return self.client.post(f'/book/pay/{booking.token}/', data)
+
+    def slot_booked(self):
+        self.slot.refresh_from_db()
+        return self.slot.is_booked
+
+    def age(self, booking):
+        Booking.objects.filter(pk=booking.pk).update(
+            created_at=timezone.now() - datetime.timedelta(minutes=Booking.HOLD_MINUTES + 1))
+
+    def test_booking_goes_to_payment_and_holds_slot(self):
+        booking = self.start()
+        self.assertRedirects(self.response, f'/book/pay/{booking.token}/')
+        self.assertEqual((booking.status, booking.amount), ('awaiting_payment', 300))
+        self.assertTrue(self.slot_booked())
+        self.assertContains(self.client.get(f'/book/pay/{booking.token}/'), '01011111111')
+
+    def test_payment_moves_to_review(self):
+        booking = self.start()
+        response = self.pay(booking)
+        self.assertRedirects(response, f'/book/status/{booking.token}/')
+        booking.refresh_from_db()
+        self.assertEqual((booking.status, booking.transfer_from), ('pending', '01033333333'))
+        self.assertContains(self.client.get(f'/book/status/{booking.token}/'), 'جاري مراجعة حجزك')
+
+    def test_bad_payment_data_rejected(self):
+        booking = self.start()
+        for bad in ({'transfer_from': '123'}, {'receipt': ''}, {'payment_method': 'instapay'},
+                    {'receipt': SimpleUploadedFile('x.png', b'<script>alert(1)</script>', content_type='image/png')}):
+            with self.subTest(bad=list(bad)):
+                self.assertEqual(self.pay(booking, **bad).status_code, 200)
+                booking.refresh_from_db()
+                self.assertEqual(booking.status, 'awaiting_payment')
+
+    def test_receipt_is_shrunk_and_reencoded(self):
+        booking = self.start()
+        self.pay(booking, receipt=image_file('evil.html.png', size=(4000, 2000)))
+        booking.refresh_from_db()
+        self.assertRegex(booking.receipt.name, r'^receipts/[0-9a-f]{32}\.jpg$')
+        with Image.open(booking.receipt.path) as image:
+            self.assertEqual((image.format, image.size), ('JPEG', (1600, 800)))
+
+    def test_cannot_pay_twice(self):
+        booking = self.start()
+        self.pay(booking)
+        self.pay(booking, transfer_from='01044444444')
+        booking.refresh_from_db()
+        self.assertEqual(booking.transfer_from, '01033333333')
+
+    def test_expired_hold_frees_slot(self):
+        booking = self.start()
+        self.age(booking)
+        self.client.get('/book/coach/')
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, 'expired')
+        self.assertFalse(self.slot_booked())
+
+    def test_late_payment_ok_if_slot_still_free(self):
+        booking = self.start()
+        self.age(booking)
+        self.pay(booking)
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, 'pending')
+        self.assertTrue(self.slot_booked())
+
+    def test_late_payment_refused_if_slot_taken(self):
+        first = self.start()
+        self.age(first)
+        second = self.start()
+        self.assertNotEqual(first.pk, second.pk)
+        self.pay(first)
+        first.refresh_from_db()
+        self.assertEqual(first.status, 'expired')
+
+    def test_pending_never_expires(self):
+        booking = self.start()
+        self.pay(booking)
+        self.age(booking)
+        self.client.get('/book/coach/')
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, 'pending')
+
+    def test_confirm(self):
+        booking = self.start()
+        self.pay(booking)
+        self.login()
+        self.client.post(f'/dashboard/confirm-booking/{booking.id}/')
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, 'confirmed')
+        self.assertContains(self.client.get('/dashboard/'), 'https://wa.me/201012345678?text=')
+
+    def test_reject_frees_slot(self):
+        booking = self.start()
+        self.pay(booking)
+        self.login()
+        self.client.post(f'/dashboard/reject-booking/{booking.id}/')
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, 'rejected')
+        self.assertFalse(self.slot_booked())
+        # رفض أو تأكيد تاني مايغيرش حاجة
+        self.client.post(f'/dashboard/confirm-booking/{booking.id}/')
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, 'rejected')
+
+    def test_cannot_confirm_before_payment_or_by_get(self):
+        booking = self.start()
+        self.login()
+        self.client.post(f'/dashboard/confirm-booking/{booking.id}/')
+        self.client.get(f'/dashboard/reject-booking/{booking.id}/')
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, 'awaiting_payment')
+
+    def test_other_provider_cannot_review_or_see_receipt(self):
+        booking = self.start()
+        self.pay(booking)
+        other = User.objects.create_user('other', password='pass12345')
+        ServiceProvider.objects.create(user=other, business_name='Other', slug='other')
+        receipt = f'/dashboard/receipt/{booking.id}/'
+        self.assertEqual(self.client.get(receipt).status_code, 302)  # من غير تسجيل دخول
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(receipt).status_code, 404)
+        self.assertEqual(self.client.post(f'/dashboard/confirm-booking/{booking.id}/').status_code, 404)
+        self.login()
+        response = self.client.get(receipt)
+        self.assertEqual((response.status_code, response['Content-Type']), (200, 'image/jpeg'))
+        response.close()
+
+    def test_booked_slot_visible_without_customer_data(self):
+        booking = self.start()
+        response = self.client.get('/book/coach/')
+        self.assertContains(response, 'جاري الحجز')
+        self.assertNotContains(response, f'/book/slot/{self.slot.id}/')
+        self.pay(booking)
+        booking.refresh_from_db()
+        booking.confirm()
+        response = self.client.get('/book/coach/')
+        self.assertContains(response, 'محجوز')
+        self.assertNotContains(response, 'Ali')
+
+    def test_expired_booking_does_not_block_delete(self):
+        self.age(self.start())
+        self.login()
+        self.client.get('/dashboard/')
+        self.client.post(f'/dashboard/delete-service/{self.service.id}/')
+        self.assertFalse(Service.objects.exists())
+
+    def test_payment_settings(self):
+        self.login()
+        url = '/dashboard/payment-settings/'
+        self.assertEqual(self.client.post(url, {'vodafone_cash_number': '99'}).status_code, 200)
+        self.client.post(url, {'vodafone_cash_number': '01055555555', 'instapay_address': 'me@instapay'})
+        self.provider.refresh_from_db()
+        self.assertEqual(self.provider.vodafone_cash_number, '01055555555')
+
+    def test_support_whatsapp_button(self):
+        self.assertContains(self.client.get('/book/coach/'), 'https://wa.me/201022222222')
+        self.assertNotContains(self.client.get('/'), 'wa.me')
+        with self.settings(SUPPORT_WHATSAPP='01066666666'):
+            self.assertContains(self.client.get('/'), 'https://wa.me/201066666666')

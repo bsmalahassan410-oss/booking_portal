@@ -105,6 +105,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.i18n",
+                "bookings.context_processors.support",
             ],
         },
     },
@@ -166,6 +167,13 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 # الفولدر اللي أمر collectstatic بيجمع فيه كل ملفات الـ CSS على السيرفر
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# صور إيصالات التحويل. الفولدر ده سري: مالوش لينك عام خالص (مفيش MEDIA_URL)،
+# والصور بتتفتح من view بيتأكد إن اللي فاتحها صاحب الخدمة أو الأدمن (views.booking_receipt)
+MEDIA_ROOT = BASE_DIR / "media"
+
+# رقم واتساب الدعم العام للموقع (اختياري)، مثال: 01012345678
+SUPPORT_WHATSAPP = os.environ.get('DJANGO_SUPPORT_WHATSAPP', '')
 
 # Login / Logout
 LOGIN_URL = 'login'

@@ -434,3 +434,217 @@ msgstr "ابحث باسم مقدم الخدمة أو الخدمة..."
 
 msgid "No results for your search."
 msgstr "لا توجد نتائج مطابقة للبحث."
+
+msgid "Add your transfer number so customers can pay when booking."
+msgstr "أضف رقم التحويل الخاص بك ليتمكن العملاء من الدفع عند الحجز."
+
+msgid "All appointments are booked right now."
+msgstr "كل المواعيد محجوزة حالياً."
+
+msgid "Amount (EGP)"
+msgstr "المبلغ (جنيه)"
+
+msgid "Awaiting payment"
+msgstr "في انتظار الدفع"
+
+msgid "Being booked"
+msgstr "جاري الحجز"
+
+msgid "Booking confirmed. Use the WhatsApp button to tell the customer."
+msgstr "تم تأكيد الحجز. استخدم زر واتساب لإبلاغ العميل."
+
+msgid "Booking no."
+msgstr "حجز رقم"
+
+msgid "Booking rejected, and the appointment is available again."
+msgstr "تم رفض الحجز، وأصبح الموعد متاحاً مرة أخرى."
+
+msgid "Booking status"
+msgstr "حالة الحجز"
+
+msgid "Confirm"
+msgstr "تأكيد"
+
+msgid "Confirm selected bookings"
+msgstr "تأكيد الحجوزات المحددة"
+
+#, python-format
+msgid "Confirmed: %(count)d"
+msgstr "تم تأكيد: %(count)d"
+
+msgid "Continue to payment"
+msgstr "متابعة إلى الدفع"
+
+msgid "Customers pay by transfer before you confirm."
+msgstr "العملاء يدفعون بالتحويل قبل أن تؤكد الحجز."
+
+msgid "Customers see these numbers on the payment page. Without a transfer number, bookings go straight to review with no payment step."
+msgstr "تظهر هذه الأرقام للعملاء في صفحة الدفع. بدون رقم تحويل، تذهب الحجوزات إلى المراجعة مباشرة بدون خطوة دفع."
+
+msgid "Did you receive the transfer? The booking will be confirmed."
+msgstr "هل وصلك التحويل؟ سيتم تأكيد الحجز."
+
+msgid "Enter a valid Egyptian mobile number (11 digits)."
+msgstr "أدخل رقم موبايل مصري صحيح (11 رقماً)."
+
+msgid "Expired"
+msgstr "انتهت المهلة"
+
+msgid "Go to payment"
+msgstr "الذهاب إلى الدفع"
+
+#, python-format
+msgid "Hello %(name)s, regarding booking no. %(id)s with %(provider)s:"
+msgstr "مرحباً %(name)s، بخصوص حجز رقم %(id)s مع %(provider)s:"
+
+#, python-format
+msgid "Hello %(name)s, we could not confirm the transfer for booking no. %(id)s with %(provider)s. Please contact us."
+msgstr "مرحباً %(name)s، لم نتمكن من تأكيد التحويل الخاص بحجز رقم %(id)s مع %(provider)s. برجاء التواصل معنا."
+
+#, python-format
+msgid "Hello %(name)s, your booking with %(provider)s is confirmed: %(service)s on %(date)s at %(time)s."
+msgstr "مرحباً %(name)s، تم تأكيد حجزك مع %(provider)s: %(service)s يوم %(date)s الساعة %(time)s."
+
+msgid "Hello, I have a question about booking an appointment."
+msgstr "مرحباً، لدي استفسار عن حجز موعد."
+
+#, python-format
+msgid "Hello, I have a question about booking no. %(id)s."
+msgstr "مرحباً، لدي استفسار عن حجز رقم %(id)s."
+
+msgid "Hello, I need help with the booking website."
+msgstr "مرحباً، أحتاج مساعدة في موقع الحجز."
+
+#, python-format
+msgid "Hello, I want to cancel booking no. %(id)s (%(name)s) on %(date)s at %(time)s."
+msgstr "مرحباً، أريد إلغاء حجز رقم %(id)s (%(name)s) يوم %(date)s الساعة %(time)s."
+
+msgid "Help on WhatsApp"
+msgstr "مساعدة على واتساب"
+
+msgid "If you did transfer the amount, contact us and we will solve it."
+msgstr "إذا كنت قد حوّلت المبلغ، تواصل معنا وسنحل المشكلة."
+
+msgid "InstaPay"
+msgstr "إنستاباي"
+
+msgid "InstaPay address or number"
+msgstr "عنوان أو رقم إنستاباي"
+
+msgid "Number or address you transferred from"
+msgstr "الرقم أو العنوان الذي حوّلت منه"
+
+msgid "Payment"
+msgstr "الدفع"
+
+msgid "Payment and contact settings"
+msgstr "إعدادات الدفع والتواصل"
+
+msgid "Payment is not complete yet"
+msgstr "لم يكتمل الدفع بعد"
+
+msgid "Payment method"
+msgstr "طريقة الدفع"
+
+msgid "Payment settings saved."
+msgstr "تم حفظ إعدادات الدفع."
+
+msgid "Please upload a valid image."
+msgstr "برجاء رفع صورة صحيحة."
+
+msgid "Reject"
+msgstr "رفض"
+
+msgid "Reject selected bookings"
+msgstr "رفض الحجوزات المحددة"
+
+msgid "Reject this booking and make the appointment available again?"
+msgstr "هل تريد رفض هذا الحجز وإتاحة الموعد مرة أخرى؟"
+
+msgid "Rejected"
+msgstr "مرفوض"
+
+#, python-format
+msgid "Rejected: %(count)d"
+msgstr "تم رفض: %(count)d"
+
+msgid "Request cancellation on WhatsApp"
+msgstr "طلب إلغاء الحجز على واتساب"
+
+msgid "Save"
+msgstr "حفظ"
+
+msgid "Save this page's link to follow your booking at any time."
+msgstr "احفظ رابط هذه الصفحة لمتابعة حجزك في أي وقت."
+
+msgid "Screenshot of the transfer"
+msgstr "صورة إيصال التحويل (سكرين شوت)"
+
+msgid "Send booking request"
+msgstr "إرسال طلب الحجز"
+
+msgid "Send for review"
+msgstr "إرسال للمراجعة"
+
+msgid "Send us the transfer details"
+msgstr "أرسل لنا بيانات التحويل"
+
+msgid "Sorry, the time limit ended and someone else booked this appointment."
+msgstr "عذراً، انتهت المهلة وحجز شخص آخر هذا الموعد."
+
+msgid "The appointment is held for you, and we will message you on WhatsApp once it is confirmed."
+msgstr "الموعد محجوز لك، وسنراسلك على واتساب عند تأكيده."
+
+msgid "The image is too large (5 MB maximum)."
+msgstr "الصورة كبيرة جداً (الحد الأقصى 5 ميجابايت)."
+
+msgid "The payment time limit ended"
+msgstr "انتهت مهلة الدفع"
+
+msgid "The time limit ended, but the appointment is still available. Send the transfer details now to book it."
+msgstr "انتهت المهلة، لكن الموعد ما زال متاحاً. أرسل بيانات التحويل الآن لحجزه."
+
+msgid "This appointment is held for you until"
+msgstr "الموعد محجوز لك حتى الساعة"
+
+msgid "This booking is no longer under review."
+msgstr "هذا الحجز لم يعد قيد المراجعة."
+
+msgid "This booking was cancelled"
+msgstr "تم إلغاء هذا الحجز"
+
+msgid "Transfer receipt"
+msgstr "إيصال التحويل"
+
+msgid "Transfer the amount to"
+msgstr "حوّل المبلغ إلى"
+
+msgid "Transfer to complete your booking"
+msgstr "حوّل المبلغ لإكمال الحجز"
+
+msgid "Transferred from"
+msgstr "محوّل من"
+
+msgid "Under review"
+msgstr "قيد المراجعة"
+
+msgid "View receipt"
+msgstr "عرض الإيصال"
+
+msgid "Vodafone Cash"
+msgstr "فودافون كاش"
+
+msgid "Vodafone Cash number"
+msgstr "رقم فودافون كاش"
+
+msgid "We could not confirm the transfer"
+msgstr "لم نتمكن من تأكيد التحويل"
+
+msgid "WhatsApp"
+msgstr "واتساب"
+
+msgid "WhatsApp number"
+msgstr "رقم الواتساب"
+
+msgid "Your booking is under review"
+msgstr "جاري مراجعة حجزك"

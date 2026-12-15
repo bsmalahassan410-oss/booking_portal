@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Payment and contact settings" %}{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="card form-card mt-4">
+        <div class="card-header"><h4 class="mb-0">{% trans "Payment and contact settings" %}</h4></div>
+        <div class="card-body p-4">
+            <p class="text-muted">{% trans "Customers see these numbers on the payment page. Without a transfer number, bookings go straight to review with no payment step." %}</p>
+            <form method="POST" novalidate>
+                {% csrf_token %}
+                {% include "partials/form_fields.html" %}
+                <button type="submit" class="btn btn-success w-100">{% trans "Save" %}</button>
+                <a href="{% url 'provider_dashboard' %}" class="btn btn-outline-secondary w-100 mt-2">{% trans "Cancel and go back" %}</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
