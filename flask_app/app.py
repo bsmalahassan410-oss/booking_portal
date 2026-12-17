@@ -38,6 +38,35 @@ def current_provider():
     return get_one('SELECT * FROM providers WHERE user_id = ?', (session['user_id'],))
 
 
+# بترجع المدير لو هو اللي عامل تسجيل دخول
+def current_admin():
+    if 'user_id' not in session:
+        return None
+    return get_one('SELECT * FROM users WHERE id = ? AND is_admin = 1', (session['user_id'],))
+
+
+# بتحذف حساب صاحب الخدمة وكل حاجة تبعه
+def delete_provider(provider):
+    # بنحذف صور الإيصالات الأول
+    bookings = get_all('''
+        SELECT bookings.receipt FROM bookings
+        JOIN slots ON bookings.slot_id = slots.id
+        WHERE slots.provider_id = ?
+    ''', (provider['id'],))
+    for booking in bookings:
+        if booking['receipt']:
+            path = os.path.join(UPLOADS, booking['receipt'])
+            if os.path.exists(path):
+                os.remove(path)
+
+    # الترتيب مهم: الجدول اللي مربوط بغيره بيتحذف الأول
+    run('DELETE FROM bookings WHERE slot_id IN (SELECT id FROM slots WHERE provider_id = ?)', (provider['id'],))
+    run('DELETE FROM slots WHERE provider_id = ?', (provider['id'],))
+    run('DELETE FROM services WHERE provider_id = ?', (provider['id'],))
+    run('DELETE FROM providers WHERE id = ?', (provider['id'],))
+    run('DELETE FROM users WHERE id = ?', (provider['user_id'],))
+
+
 def phone_is_wrong(phone):
     if len(phone) != 11 or not phone.isdigit() or not phone.startswith('01'):
         return True
@@ -237,6 +266,8 @@ def logout():
 
 @app.route('/dashboard')
 def dashboard():
+    if current_admin() is not None:
+        return redirect('/admin')
     provider = current_provider()
     if provider is None:
         return redirect('/login')
@@ -350,27 +381,87 @@ def delete_account():
         flash('كلمة المرور الحالية غير صحيحة', 'danger')
         return redirect('/account')
 
-    # بنحذف صور الإيصالات الأول
-    bookings = get_all('''
-        SELECT bookings.receipt FROM bookings
-        JOIN slots ON bookings.slot_id = slots.id
-        WHERE slots.provider_id = ?
-    ''', (provider['id'],))
-    for booking in bookings:
-        if booking['receipt']:
-            path = os.path.join(UPLOADS, booking['receipt'])
-            if os.path.exists(path):
-                os.remove(path)
-
-    # الترتيب مهم: الجدول اللي مربوط بغيره بيتحذف الأول
-    run('DELETE FROM bookings WHERE slot_id IN (SELECT id FROM slots WHERE provider_id = ?)', (provider['id'],))
-    run('DELETE FROM slots WHERE provider_id = ?', (provider['id'],))
-    run('DELETE FROM services WHERE provider_id = ?', (provider['id'],))
-    run('DELETE FROM providers WHERE id = ?', (provider['id'],))
-    run('DELETE FROM users WHERE id = ?', (user['id'],))
+    delete_provider(provider)
     session.pop('user_id', None)
     flash('تم حذف الحساب', 'success')
     return redirect('/')
+
+
+# ---------- لوحة الإدارة (للمدير بس) ----------
+
+ADMIN_TABLES = {
+    'users': 'المستخدمون',
+    'providers': 'مقدمو الخدمات',
+    'services': 'الخدمات',
+    'slots': 'المواعيد',
+    'bookings': 'الحجوزات',
+}
+
+
+@app.route('/admin')
+def admin():
+    if current_admin() is None:
+        return redirect('/login')
+
+    # لازم اسم الجدول يكون من القايمة اللي فوق
+    table = request.args.get('table', 'bookings')
+    if table not in ADMIN_TABLES:
+        abort(404)
+
+    counts = {}
+    for name in ADMIN_TABLES:
+        counts[name] = get_one('SELECT COUNT(*) AS total FROM ' + name)['total']
+
+    columns = [column['name'] for column in get_all('PRAGMA table_info(' + table + ')')]
+    hidden = ['password', 'token']  # بيانات سرية مش بتظهر حتى للمدير
+
+    # البحث: بنشوف الكلمة موجودة في أي خانة من الصف
+    search = request.args.get('search', '').strip()
+    rows = []
+    for row in get_all('SELECT * FROM ' + table + ' ORDER BY id DESC'):
+        text = ''
+        for column in columns:
+            if column not in hidden:
+                text = text + ' ' + str(row[column])
+        if search.lower() in text.lower():
+            rows.append(row)
+
+    return render_template('admin.html', tables=ADMIN_TABLES, table=table, counts=counts,
+                           columns=columns, hidden=hidden, rows=rows, search=search)
+
+
+# المدير يغير كلمة مرور صاحب خدمة نسيها
+@app.route('/admin/user/<int:user_id>', methods=['GET', 'POST'])
+def admin_user(user_id):
+    if current_admin() is None:
+        return redirect('/login')
+    user = get_one('SELECT * FROM users WHERE id = ? AND is_admin = 0', (user_id,))
+    if user is None:
+        abort(404)
+    provider = get_one('SELECT * FROM providers WHERE user_id = ?', (user_id,))
+
+    error = ''
+    if request.method == 'POST':
+        new_password = request.form.get('new_password', '')
+        if len(new_password) < 8:
+            error = 'يجب ألا تقل كلمة المرور عن 8 أحرف'
+        else:
+            run('UPDATE users SET password = ? WHERE id = ?', (generate_password_hash(new_password), user_id))
+            flash('تم حفظ البيانات بنجاح', 'success')
+            return redirect('/admin?table=users')
+    return render_template('admin_user.html', user=user, provider=provider, error=error)
+
+
+@app.route('/admin/user/<int:user_id>/delete', methods=['POST'])
+def admin_delete_user(user_id):
+    if current_admin() is None:
+        return redirect('/login')
+    provider = get_one('SELECT * FROM providers WHERE user_id = ?', (user_id,))
+    if provider is None:
+        abort(404)
+    delete_provider(provider)
+    flash('تم حذف الحساب', 'success')
+    return redirect('/admin?table=users')
 
 
 # ---------- الخدمات: إضافة وتعديل وحذف ----------

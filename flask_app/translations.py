@@ -174,4 +174,14 @@ ENGLISH = {
     'كلمة المرور الحالية غير صحيحة': 'The current password is wrong',
     'يرجى إدخال اسم المستخدم': 'Enter the username',
     'تم حذف الحساب': 'Account deleted',
+
+    # لوحة الإدارة
+    'لوحة الإدارة': 'Admin Panel',
+    'المستخدمون': 'Users',
+    'مقدمو الخدمات': 'Providers',
+    'ابحث في هذا الجدول': 'Search this table',
+    'إدارة': 'Manage',
+    'إدارة الحساب': 'Manage Account',
+    'اسم النشاط': 'Business Name',
+    'كلمة مرور جديدة لهذا الحساب': 'New password for this account',
 }

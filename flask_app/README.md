@@ -18,5 +18,6 @@ python app.py
 - `database.py`: الاتصال بقاعدة البيانات
 - `schema.sql`: الجداول
 - `create_db.py`: بيعمل قاعدة البيانات (مرة واحدة بس)
+- `create_admin.py`: بيعمل حساب المدير، وبعدها ادخل على `/admin`
 - `translations.py`: الجمل العربي وترجمتها الإنجليزي
 - `templates`: صفحات HTML

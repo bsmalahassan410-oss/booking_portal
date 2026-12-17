@@ -1,4 +1,4 @@
-booking.db
+*.db
 secret_key.txt
 uploads/*
 !uploads/.gitkeep

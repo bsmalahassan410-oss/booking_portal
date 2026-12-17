@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="card mx-auto mb-4" style="max-width: 500px">
+    <div class="card-header"><h4>{{ t('إدارة الحساب') }}</h4></div>
+    <div class="p-4">
+        {% if error %}<div class="alert alert-danger">{{ t(error) }}</div>{% endif %}
+
+        <p>{{ t('اسم المستخدم') }}: <b>{{ user.username }}</b><br>
+           {{ t('اسم النشاط') }}: <b>{{ choose(provider.business_name, provider.business_name_en) }}</b></p>
+
+        <form method="post">
+            <label class="form-label">{{ t('كلمة مرور جديدة لهذا الحساب') }}</label>
+            <input type="password" name="new_password" class="form-control mb-3" autocomplete="new-password" required>
+            <button class="btn btn-main w-100 mb-2">{{ t('حفظ') }}</button>
+        </form>
+        <a href="/admin?table=users" class="btn btn-outline-secondary w-100">{{ t('رجوع') }}</a>
+    </div>
+</div>
+
+<div class="card mx-auto" style="max-width: 500px">
+    <form method="post" action="/admin/user/{{ user.id }}/delete" class="p-4">
+        <h5 class="text-danger">{{ t('حذف الحساب') }}</h5>
+        <p>{{ t('سيتم حذف النشاط وجميع خدماته ومواعيده وحجوزاته، ولا يمكن التراجع عن ذلك') }}</p>
+        <button class="btn btn-danger w-100" onclick="return confirm('{{ t('هل أنت متأكد من الحذف؟') }}')">{{ t('حذف الحساب نهائيًا') }}</button>
+    </form>
+</div>
+
+{% endblock %}

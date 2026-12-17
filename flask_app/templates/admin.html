@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<h2 class="mb-3">{{ t('لوحة الإدارة') }}</h2>
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    {% for name in tables %}
+    <a href="/admin?table={{ name }}" class="btn {% if name == table %}btn-main{% else %}btn-outline-secondary{% endif %}">
+        {{ t(tables[name]) }} ({{ counts[name] }})
+    </a>
+    {% endfor %}
+</div>
+
+<div class="card p-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h4>{{ t(tables[table]) }}</h4>
+        <span class="text-muted" dir="ltr">SELECT * FROM {{ table }}</span>
+    </div>
+
+    <form method="get" action="/admin" class="d-flex gap-2 mb-3">
+        <input type="hidden" name="table" value="{{ table }}">
+        <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="{{ t('ابحث في هذا الجدول') }}">
+        <button class="btn btn-main">{{ t('بحث') }}</button>
+    </form>
+
+    <div class="table-responsive">
+        <table class="table align-middle">
+            <tr>
+                {% for column in columns %}<th>{{ column }}</th>{% endfor %}
+                {% if table == 'users' %}<th>{{ t('إجراء') }}</th>{% endif %}
+            </tr>
+            {% for row in rows %}
+            <tr>
+                {% for column in columns %}
+                <td>{% if column in hidden %}••••••{% elif row[column] is none %}-{% else %}{{ row[column] }}{% endif %}</td>
+                {% endfor %}
+                {% if table == 'users' %}
+                <td>{% if not row['is_admin'] %}<a href="/admin/user/{{ row['id'] }}" class="btn btn-outline-secondary btn-sm">{{ t('إدارة') }}</a>{% endif %}</td>
+                {% endif %}
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+    {% if not rows %}<p class="text-muted text-center">{{ t('لا توجد نتائج') }}</p>{% endif %}
+</div>
+
+{% endblock %}
