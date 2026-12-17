@@ -3,7 +3,10 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2>{{ t('لوحة التحكم -') }} {{ choose(provider.business_name, provider.business_name_en) }}</h2>
-    <a href="/settings" class="btn btn-outline-secondary">{{ t('⚙️ بيانات النشاط والدفع') }}</a>
+    <div>
+        <a href="/settings" class="btn btn-outline-secondary">{{ t('⚙️ بيانات النشاط والدفع') }}</a>
+        <a href="/account" class="btn btn-outline-secondary">{{ t('الحساب') }}</a>
+    </div>
 </div>
 
 <div class="card p-3 mb-3">

@@ -164,4 +164,15 @@ ENGLISH = {
     'تم تأكيد الحجز': 'Booking confirmed',
     'تم رفض الحجز والميعاد رجع متاح': 'Booking rejected and the time is available again',
     'تم إلغاء الحجز والميعاد رجع متاح': 'Booking cancelled and the time is available again',
+
+    # صفحة الحساب
+    'الحساب': 'Account',
+    'كلمة المرور الجديدة (سيبها فاضية لو مش هتغيرها)': 'New password (leave empty to keep the current one)',
+    'كلمة المرور الحالية': 'Current password',
+    'حذف الحساب': 'Delete account',
+    'هيتحذف النشاط وكل خدماته ومواعيده وحجوزاته، ومش هينفع ترجعهم': 'This deletes the business with all its services, time slots and bookings. It cannot be undone',
+    'احذف الحساب نهائيًا': 'Delete account permanently',
+    'كلمة المرور الحالية غلط': 'The current password is wrong',
+    'اكتب اسم المستخدم': 'Enter the username',
+    'تم حذف الحساب': 'Account deleted',
 }

@@ -304,6 +304,75 @@ def settings():
     return render_template('settings.html', provider=provider, error=error)
 
 
+# ---------- الحساب: تغيير اسم المستخدم وكلمة المرور وحذف الحساب ----------
+
+@app.route('/account', methods=['GET', 'POST'])
+def account():
+    provider = current_provider()
+    if provider is None:
+        return redirect('/login')
+
+    user = get_one('SELECT * FROM users WHERE id = ?', (provider['user_id'],))
+    username = user['username']
+    error = ''
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '')
+        new_password = request.form.get('new_password', '')
+
+        other_user = get_one('SELECT * FROM users WHERE username = ? AND id != ?', (username, user['id']))
+        if not check_password_hash(user['password'], password):
+            error = 'كلمة المرور الحالية غلط'
+        elif username == '':
+            error = 'اكتب اسم المستخدم'
+        elif other_user is not None:
+            error = 'اسم المستخدم ده موجود قبل كده'
+        elif new_password != '' and len(new_password) < 8:
+            error = 'كلمة المرور لازم تكون 8 حروف على الأقل'
+        else:
+            run('UPDATE users SET username = ? WHERE id = ?', (username, user['id']))
+            if new_password != '':
+                run('UPDATE users SET password = ? WHERE id = ?',
+                    (generate_password_hash(new_password), user['id']))
+            flash('تم حفظ البيانات', 'success')
+            return redirect('/dashboard')
+    return render_template('account.html', provider=provider, username=username, error=error)
+
+
+@app.route('/account/delete', methods=['POST'])
+def delete_account():
+    provider = current_provider()
+    if provider is None:
+        return redirect('/login')
+
+    user = get_one('SELECT * FROM users WHERE id = ?', (provider['user_id'],))
+    if not check_password_hash(user['password'], request.form.get('password', '')):
+        flash('كلمة المرور الحالية غلط', 'danger')
+        return redirect('/account')
+
+    # بنحذف صور الإيصالات الأول
+    bookings = get_all('''
+        SELECT bookings.receipt FROM bookings
+        JOIN slots ON bookings.slot_id = slots.id
+        WHERE slots.provider_id = ?
+    ''', (provider['id'],))
+    for booking in bookings:
+        if booking['receipt']:
+            path = os.path.join(UPLOADS, booking['receipt'])
+            if os.path.exists(path):
+                os.remove(path)
+
+    # الترتيب مهم: الجدول اللي مربوط بغيره بيتحذف الأول
+    run('DELETE FROM bookings WHERE slot_id IN (SELECT id FROM slots WHERE provider_id = ?)', (provider['id'],))
+    run('DELETE FROM slots WHERE provider_id = ?', (provider['id'],))
+    run('DELETE FROM services WHERE provider_id = ?', (provider['id'],))
+    run('DELETE FROM providers WHERE id = ?', (provider['id'],))
+    run('DELETE FROM users WHERE id = ?', (user['id'],))
+    session.pop('user_id', None)
+    flash('تم حذف الحساب', 'success')
+    return redirect('/')
+
+
 # ---------- الخدمات: إضافة وتعديل وحذف ----------
 
 def check_service(name, price, duration):
