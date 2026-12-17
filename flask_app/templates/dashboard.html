@@ -46,7 +46,7 @@
                 <br><a href="/receipt/{{ booking.id }}" target="_blank">{{ t('عرض الإيصال') }}</a>
                 {% endif %}
             </td>
-            <td>{{ t(status_names[booking.status]) }}</td>
+            <td><span class="badge status-{{ booking.status }}">{{ t(status_names[booking.status]) }}</span></td>
             <td>
                 {% if booking.status == 'pending' %}
                 <form method="post" action="/booking/{{ booking.id }}/confirm" class="d-inline">

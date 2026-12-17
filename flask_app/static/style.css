@@ -15,18 +15,37 @@ body {
     overflow: hidden;
 }
 
+/* كارت مقدم الخدمة في الصفحة الرئيسية */
+.provider-card {
+    transition: 0.2s;
+}
+
+.provider-card:hover {
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+    transform: translateY(-3px);
+}
+
+/* الزر الرئيسي: لونه العادي، ثم عند مرور الماوس، ثم عند الضغط */
 .btn-main {
     background-color: #00796b;
     color: white;
+    --bs-btn-hover-bg: #00594f;
+    --bs-btn-hover-color: white;
+    --bs-btn-active-bg: #00403a;
+    --bs-btn-active-color: white;
+    --bs-btn-focus-shadow-rgb: 0, 121, 107;
 }
 
-.btn-main:hover {
-    background-color: #00594f;
-    color: white;
+/* مربع بيانات الموعد */
+.alert-info {
+    background-color: #e0f2ef;
+    border-color: #b5dcd6;
+    color: #00594f;
 }
 
 h1, h2, h3, h4 {
     color: #00796b;
+    font-weight: bold;
 }
 
 .card-header h4 {
@@ -87,7 +106,7 @@ h1, h2, h3, h4 {
     background-color: #6c757d;
 }
 
-/* على الموبايل كل صف بيظهر ككارت، والعنوان جنب القيمة */
+/* على الموبايل يظهر كل صف في كارت، والعنوان بجانب القيمة */
 @media (max-width: 991px) {
     .admin-menu {
         flex-direction: row;
