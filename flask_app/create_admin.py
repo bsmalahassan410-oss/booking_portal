@@ -3,12 +3,7 @@ from getpass import getpass
 
 from werkzeug.security import generate_password_hash
 
-from database import get_all, get_one, run
-
-# لو قاعدة البيانات قديمة ومفيهاش عمود is_admin بنضيفه
-columns = [column['name'] for column in get_all('PRAGMA table_info(users)')]
-if 'is_admin' not in columns:
-    run('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0')
+from database import get_one, run
 
 username = input('Admin username: ').strip()
 password = getpass('Password (hidden while typing): ')

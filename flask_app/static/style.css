@@ -48,8 +48,6 @@ h1, h2, h3, h4 {
 }
 
 .admin-menu a {
-    display: flex;
-    justify-content: space-between;
     padding: 10px 14px;
     border-radius: 8px;
     color: #333333;
@@ -71,6 +69,24 @@ h1, h2, h3, h4 {
     white-space: nowrap;
 }
 
+/* ألوان حالة الحجز */
+.status-pending {
+    background-color: #ffc107;
+    color: black;
+}
+
+.status-confirmed {
+    background-color: #198754;
+}
+
+.status-rejected {
+    background-color: #dc3545;
+}
+
+.status-cancelled {
+    background-color: #6c757d;
+}
+
 /* على الموبايل كل صف بيظهر ككارت، والعنوان جنب القيمة */
 @media (max-width: 991px) {
     .admin-menu {
@@ -79,13 +95,9 @@ h1, h2, h3, h4 {
     }
 
     .admin-menu a {
-        gap: 8px;
         padding: 6px 10px;
     }
 
-    .admin-table thead {
-        display: none;
-    }
 
     .admin-table tr {
         display: block;
@@ -93,6 +105,10 @@ h1, h2, h3, h4 {
         border-radius: 10px;
         margin-bottom: 12px;
         padding: 6px 12px;
+    }
+
+    .admin-table tr:first-child {
+        display: none;
     }
 
     .admin-table td {

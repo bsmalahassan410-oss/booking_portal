@@ -60,7 +60,9 @@ def delete_provider(provider):
                 os.remove(path)
 
     # الترتيب مهم: الجدول اللي مربوط بغيره بيتحذف الأول
-    run('DELETE FROM bookings WHERE slot_id IN (SELECT id FROM slots WHERE provider_id = ?)', (provider['id'],))
+    slots = get_all('SELECT * FROM slots WHERE provider_id = ?', (provider['id'],))
+    for slot in slots:
+        run('DELETE FROM bookings WHERE slot_id = ?', (slot['id'],))
     run('DELETE FROM slots WHERE provider_id = ?', (provider['id'],))
     run('DELETE FROM services WHERE provider_id = ?', (provider['id'],))
     run('DELETE FROM providers WHERE id = ?', (provider['id'],))
@@ -107,9 +109,10 @@ def home():
     search = request.args.get('search', '').strip()
     word = '%' + search + '%'
     providers = get_all('''
-        SELECT * FROM providers
+        SELECT DISTINCT providers.* FROM providers
+        LEFT JOIN services ON services.provider_id = providers.id
         WHERE business_name LIKE ? OR business_name_en LIKE ?
-        OR id IN (SELECT provider_id FROM services WHERE name LIKE ? OR name_en LIKE ?)
+        OR services.name LIKE ? OR services.name_en LIKE ?
         ORDER BY business_name
     ''', (word, word, word, word))
     return render_template('home.html', providers=providers, search=search)
@@ -121,11 +124,13 @@ def provider_page(provider_id):
     if provider is None:
         abort(404)
     services = get_all('SELECT * FROM services WHERE provider_id = ?', (provider_id,))
-    slots = get_all('''
-        SELECT * FROM slots
-        WHERE provider_id = ? AND date || ' ' || start_time > ?
-        ORDER BY date, start_time
-    ''', (provider_id, time_now()))
+    all_slots = get_all('SELECT * FROM slots WHERE provider_id = ? ORDER BY date, start_time', (provider_id,))
+
+    # بنعرض المواعيد اللي لسه جاية بس
+    slots = []
+    for slot in all_slots:
+        if slot['date'] + ' ' + slot['start_time'] > time_now():
+            slots.append(slot)
     return render_template('provider.html', provider=provider, services=services, slots=slots)
 
 
@@ -279,7 +284,12 @@ def dashboard():
     # البحث والفلترة في الحجوزات
     search = request.args.get('search', '').strip()
     status = request.args.get('status', '')
-    sql = '''
+    word = '%' + search + '%'
+    status_word = status
+    if status == '':
+        status_word = '%'  # يعني أي حالة
+
+    bookings = get_all('''
         SELECT bookings.*, services.name AS service_name, services.name_en AS service_name_en,
                slots.date, slots.start_time
         FROM bookings
@@ -287,13 +297,9 @@ def dashboard():
         JOIN slots ON bookings.slot_id = slots.id
         WHERE slots.provider_id = ?
         AND (customer_name LIKE ? OR customer_phone LIKE ?)
-    '''
-    values = [provider['id'], '%' + search + '%', '%' + search + '%']
-    if status != '':
-        sql = sql + ' AND bookings.status = ?'
-        values.append(status)
-    sql = sql + ' ORDER BY bookings.id DESC'
-    bookings = get_all(sql, values)
+        AND bookings.status LIKE ?
+        ORDER BY bookings.id DESC
+    ''', (provider['id'], word, word, status_word))
 
     return render_template('dashboard.html', provider=provider, services=services, slots=slots,
                            bookings=bookings, search=search, status=status,
@@ -389,113 +395,64 @@ def delete_account():
 
 # ---------- لوحة الإدارة (للمدير بس) ----------
 
-ADMIN_TABLES = {
-    'users': 'المستخدمون',
-    'providers': 'مقدمو الخدمات',
-    'services': 'الخدمات',
-    'slots': 'المواعيد',
-    'bookings': 'الحجوزات',
-}
-
-
-STATUS_COLORS = {
-    'قيد المراجعة': 'text-bg-warning',
-    'مؤكد': 'text-bg-success',
-    'مرفوض': 'text-bg-danger',
-    'ملغي': 'text-bg-secondary',
-    'متاح': 'text-bg-success',
-    'محجوز': 'text-bg-secondary',
-}
-
-
-# بترجع جملة SQL بتاعة الجدول، ومعاها الأسامي بدل الأرقام عن طريق JOIN
-def admin_sql(table):
-    business = 'providers.business_name'
-    service = 'services.name'
-    if session.get('lang') == 'en':
-        # الاسم الإنجليزي، ولو فاضي بنجيب العربي
-        business = "COALESCE(NULLIF(providers.business_name_en, ''), providers.business_name)"
-        service = "COALESCE(NULLIF(services.name_en, ''), services.name)"
-
-    if table == 'users':
-        return f'''
-            SELECT users.id AS "الرقم", username AS "اسم المستخدم", {business} AS "النشاط",
-                   CASE is_admin WHEN 1 THEN 'مدير' ELSE 'مقدم خدمة' END AS "نوع الحساب"
-            FROM users LEFT JOIN providers ON providers.user_id = users.id
-            ORDER BY users.id DESC'''
-    if table == 'providers':
-        return f'''
-            SELECT providers.id AS "الرقم", {business} AS "النشاط",
-                   (SELECT COUNT(*) FROM services WHERE provider_id = providers.id) AS "عدد الخدمات",
-                   (SELECT COUNT(*) FROM slots WHERE provider_id = providers.id) AS "عدد المواعيد",
-                   vodafone_cash AS "فودافون كاش", whatsapp AS "واتساب"
-            FROM providers ORDER BY providers.id DESC'''
-    if table == 'services':
-        return f'''
-            SELECT services.id AS "الرقم", {service} AS "الخدمة", {business} AS "النشاط",
-                   price AS "السعر (جنيه)", duration AS "المدة (بالدقائق)"
-            FROM services JOIN providers ON services.provider_id = providers.id
-            ORDER BY services.id DESC'''
-    if table == 'slots':
-        return f'''
-            SELECT slots.id AS "الرقم", {business} AS "النشاط", date AS "التاريخ",
-                   start_time AS "وقت البداية", end_time AS "وقت النهاية",
-                   CASE is_booked WHEN 1 THEN 'محجوز' ELSE 'متاح' END AS "الحالة"
-            FROM slots JOIN providers ON slots.provider_id = providers.id
-            ORDER BY date DESC, start_time DESC'''
-    return f'''
-        SELECT bookings.id AS "الرقم", customer_name AS "العميل", customer_phone AS "رقم الهاتف",
-               {business} AS "النشاط", {service} AS "الخدمة",
-               slots.date || ' ' || slots.start_time AS "الموعد", amount AS "السعر (جنيه)",
-               CASE status WHEN 'pending' THEN 'قيد المراجعة' WHEN 'confirmed' THEN 'مؤكد'
-                           WHEN 'rejected' THEN 'مرفوض' ELSE 'ملغي' END AS "الحالة"
-        FROM bookings
-        JOIN slots ON bookings.slot_id = slots.id
-        JOIN services ON bookings.service_id = services.id
-        JOIN providers ON slots.provider_id = providers.id
-        ORDER BY bookings.id DESC'''
-
-
 @app.route('/admin')
 def admin():
     if current_admin() is None:
         return redirect('/login')
 
     table = request.args.get('table', 'bookings')
-    if table not in ADMIN_TABLES:
+    search = request.args.get('search', '').strip()
+    word = '%' + search + '%'
+
+    # بنجيب بيانات الجدول اللي المدير اختاره
+    if table == 'users':
+        rows = get_all('''
+            SELECT users.*, providers.business_name, providers.business_name_en
+            FROM users
+            LEFT JOIN providers ON providers.user_id = users.id
+            WHERE username LIKE ?
+        ''', (word,))
+    elif table == 'providers':
+        rows = get_all('SELECT * FROM providers WHERE business_name LIKE ? OR business_name_en LIKE ?',
+                       (word, word))
+    elif table == 'services':
+        rows = get_all('''
+            SELECT services.*, providers.business_name, providers.business_name_en
+            FROM services
+            JOIN providers ON services.provider_id = providers.id
+            WHERE services.name LIKE ? OR services.name_en LIKE ?
+        ''', (word, word))
+    elif table == 'slots':
+        rows = get_all('''
+            SELECT slots.*, providers.business_name, providers.business_name_en
+            FROM slots
+            JOIN providers ON slots.provider_id = providers.id
+            WHERE slots.date LIKE ?
+            ORDER BY slots.date, slots.start_time
+        ''', (word,))
+    elif table == 'bookings':
+        rows = get_all('''
+            SELECT bookings.*, services.name AS service_name, services.name_en AS service_name_en,
+                   slots.date, slots.start_time, providers.business_name, providers.business_name_en
+            FROM bookings
+            JOIN services ON bookings.service_id = services.id
+            JOIN slots ON bookings.slot_id = slots.id
+            JOIN providers ON slots.provider_id = providers.id
+            WHERE customer_name LIKE ? OR customer_phone LIKE ?
+            ORDER BY bookings.id DESC
+        ''', (word, word))
+    else:
         abort(404)
 
-    # عدد الصفوف في كل جدول
-    counts = {}
-    for name in ADMIN_TABLES:
-        counts[name] = get_one('SELECT COUNT(*) AS total FROM ' + name)['total']
-
+    # الأرقام اللي فوق في الصفحة
+    all_bookings = get_one('SELECT COUNT(*) AS total FROM bookings')['total']
     pending = get_one("SELECT COUNT(*) AS total FROM bookings WHERE status = 'pending'")['total']
     confirmed = get_one("SELECT COUNT(*) AS total FROM bookings WHERE status = 'confirmed'")['total']
     free_slots = get_one('SELECT COUNT(*) AS total FROM slots WHERE is_booked = 0')['total']
-    summary = [
-        ('كل الحجوزات', counts['bookings']),
-        ('حجوزات قيد المراجعة', pending),
-        ('حجوزات مؤكدة', confirmed),
-        ('مواعيد غير محجوزة', free_slots),
-    ]
 
-    # البحث: بنشوف الكلمة موجودة في أي خانة من الصف
-    search = request.args.get('search', '').strip()
-    all_rows = get_all(admin_sql(table))
-    columns = []
-    if all_rows:
-        columns = all_rows[0].keys()
-    rows = []
-    for row in all_rows:
-        text = ''
-        for column in columns:
-            text = text + ' ' + str(t(row[column]))
-        if search.lower() in text.lower():
-            rows.append(row)
-
-    return render_template('admin.html', tables=ADMIN_TABLES, table=table, counts=counts, summary=summary,
-                           columns=columns, rows=rows, colors=STATUS_COLORS, search=search)
+    return render_template('admin.html', table=table, rows=rows, search=search,
+                           all_bookings=all_bookings, pending=pending, confirmed=confirmed,
+                           free_slots=free_slots, status_names=STATUS_NAMES)
 
 
 # المدير يغير كلمة مرور صاحب خدمة نسيها

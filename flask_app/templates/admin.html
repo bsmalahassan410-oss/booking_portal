@@ -4,69 +4,155 @@
 <h2 class="mb-3">{{ t('لوحة الإدارة') }}</h2>
 
 <div class="row g-3 mb-4">
-    {% for title, number in summary %}
     <div class="col-6 col-lg-3">
         <div class="card p-3 text-center h-100">
-            <div class="admin-number">{{ number }}</div>
-            <div class="text-muted">{{ t(title) }}</div>
+            <div class="admin-number">{{ all_bookings }}</div>
+            <div class="text-muted">{{ t('كل الحجوزات') }}</div>
         </div>
     </div>
-    {% endfor %}
+    <div class="col-6 col-lg-3">
+        <div class="card p-3 text-center h-100">
+            <div class="admin-number">{{ pending }}</div>
+            <div class="text-muted">{{ t('حجوزات قيد المراجعة') }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card p-3 text-center h-100">
+            <div class="admin-number">{{ confirmed }}</div>
+            <div class="text-muted">{{ t('حجوزات مؤكدة') }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card p-3 text-center h-100">
+            <div class="admin-number">{{ free_slots }}</div>
+            <div class="text-muted">{{ t('مواعيد غير محجوزة') }}</div>
+        </div>
+    </div>
 </div>
 
 <div class="row g-3">
     <div class="col-lg-3">
         <div class="card p-2 admin-menu">
-            {% for name in tables %}
-            <a href="/admin?table={{ name }}" {% if name == table %}class="active"{% endif %}>
-                <span>{{ t(tables[name]) }}</span><span>{{ counts[name] }}</span>
-            </a>
-            {% endfor %}
+            <a href="/admin?table=users" {% if table == 'users' %}class="active"{% endif %}>{{ t('المستخدمون') }}</a>
+            <a href="/admin?table=providers" {% if table == 'providers' %}class="active"{% endif %}>{{ t('مقدمو الخدمات') }}</a>
+            <a href="/admin?table=services" {% if table == 'services' %}class="active"{% endif %}>{{ t('الخدمات') }}</a>
+            <a href="/admin?table=slots" {% if table == 'slots' %}class="active"{% endif %}>{{ t('المواعيد') }}</a>
+            <a href="/admin?table=bookings" {% if table == 'bookings' %}class="active"{% endif %}>{{ t('الحجوزات') }}</a>
         </div>
     </div>
 
     <div class="col-lg-9">
         <div class="card p-3">
-            <h4 class="mb-3">{{ t(tables[table]) }}</h4>
-
             <form method="get" action="/admin" class="d-flex gap-2 mb-3">
                 <input type="hidden" name="table" value="{{ table }}">
                 <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="{{ t('ابحث في هذا الجدول') }}">
                 <button class="btn btn-main">{{ t('بحث') }}</button>
             </form>
 
-            {% if rows %}
-            <table class="table align-middle admin-table">
-                <thead>
-                    <tr>
-                        {% for column in columns %}<th>{{ t(column) }}</th>{% endfor %}
-                        {% if table == 'users' %}<th>{{ t('إجراء') }}</th>{% endif %}
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for row in rows %}
-                    <tr>
-                        {% for column in columns %}
-                        <td data-title="{{ t(column) }}">
-                            {% if column == 'الحالة' %}
-                            <span class="badge {{ colors[row[column]] }}">{{ t(row[column]) }}</span>
-                            {% elif row[column] is none or row[column] == '' %}-
-                            {% else %}<bdi>{{ t(row[column]) }}</bdi>{% endif %}
-                        </td>
-                        {% endfor %}
-                        {% if table == 'users' %}
-                        <td data-title="{{ t('إجراء') }}">
-                            {% if row['نوع الحساب'] == 'مدير' %}-{% else %}
-                            <a href="/admin/user/{{ row['الرقم'] }}" class="btn btn-outline-secondary btn-sm">{{ t('إدارة') }}</a>{% endif %}
-                        </td>
-                        {% endif %}
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-            {% else %}
-            <p class="text-muted text-center my-4">{{ t('لا توجد نتائج') }}</p>
+            {% if not rows %}
+            <p class="text-muted text-center">{{ t('لا توجد نتائج') }}</p>
             {% endif %}
+
+            <table class="table align-middle admin-table">
+            {% if table == 'users' %}
+            <tr>
+                <th>{{ t('الرقم') }}</th>
+                <th>{{ t('اسم المستخدم') }}</th>
+                <th>{{ t('النشاط') }}</th>
+                <th>{{ t('نوع الحساب') }}</th>
+                <th>{{ t('إجراء') }}</th>
+            </tr>
+            {% for row in rows %}
+            <tr>
+                <td data-title="{{ t('الرقم') }}">{{ row.id }}</td>
+                <td data-title="{{ t('اسم المستخدم') }}">{{ row.username }}</td>
+                <td data-title="{{ t('النشاط') }}">{{ choose(row.business_name, row.business_name_en) or '-' }}</td>
+                <td data-title="{{ t('نوع الحساب') }}">{% if row.is_admin == 1 %}{{ t('مدير') }}{% else %}{{ t('مقدم خدمة') }}{% endif %}</td>
+                <td data-title="{{ t('إجراء') }}">{% if row.is_admin == 0 %}<a href="/admin/user/{{ row.id }}" class="btn btn-outline-secondary btn-sm">{{ t('إدارة') }}</a>{% else %}-{% endif %}</td>
+            </tr>
+            {% endfor %}
+
+            {% elif table == 'providers' %}
+            <tr>
+                <th>{{ t('الرقم') }}</th>
+                <th>{{ t('النشاط') }}</th>
+                <th>{{ t('فودافون كاش') }}</th>
+                <th>{{ t('إنستاباي') }}</th>
+                <th>{{ t('واتساب') }}</th>
+            </tr>
+            {% for row in rows %}
+            <tr>
+                <td data-title="{{ t('الرقم') }}">{{ row.id }}</td>
+                <td data-title="{{ t('النشاط') }}">{{ choose(row.business_name, row.business_name_en) }}</td>
+                <td data-title="{{ t('فودافون كاش') }}">{{ row.vodafone_cash or '-' }}</td>
+                <td data-title="{{ t('إنستاباي') }}">{{ row.instapay or '-' }}</td>
+                <td data-title="{{ t('واتساب') }}">{{ row.whatsapp or '-' }}</td>
+            </tr>
+            {% endfor %}
+
+            {% elif table == 'services' %}
+            <tr>
+                <th>{{ t('الرقم') }}</th>
+                <th>{{ t('الخدمة') }}</th>
+                <th>{{ t('النشاط') }}</th>
+                <th>{{ t('السعر (جنيه)') }}</th>
+                <th>{{ t('المدة (بالدقائق)') }}</th>
+            </tr>
+            {% for row in rows %}
+            <tr>
+                <td data-title="{{ t('الرقم') }}">{{ row.id }}</td>
+                <td data-title="{{ t('الخدمة') }}">{{ choose(row.name, row.name_en) }}</td>
+                <td data-title="{{ t('النشاط') }}">{{ choose(row.business_name, row.business_name_en) }}</td>
+                <td data-title="{{ t('السعر (جنيه)') }}">{{ row.price }}</td>
+                <td data-title="{{ t('المدة (بالدقائق)') }}">{{ row.duration }}</td>
+            </tr>
+            {% endfor %}
+
+            {% elif table == 'slots' %}
+            <tr>
+                <th>{{ t('الرقم') }}</th>
+                <th>{{ t('النشاط') }}</th>
+                <th>{{ t('التاريخ') }}</th>
+                <th>{{ t('وقت البداية') }}</th>
+                <th>{{ t('وقت النهاية') }}</th>
+                <th>{{ t('الحالة') }}</th>
+            </tr>
+            {% for row in rows %}
+            <tr>
+                <td data-title="{{ t('الرقم') }}">{{ row.id }}</td>
+                <td data-title="{{ t('النشاط') }}">{{ choose(row.business_name, row.business_name_en) }}</td>
+                <td data-title="{{ t('التاريخ') }}">{{ row.date }}</td>
+                <td data-title="{{ t('وقت البداية') }}">{{ row.start_time }}</td>
+                <td data-title="{{ t('وقت النهاية') }}">{{ row.end_time }}</td>
+                <td data-title="{{ t('الحالة') }}">{% if row.is_booked == 1 %}<span class="badge text-bg-secondary">{{ t('محجوز') }}</span>{% else %}<span class="badge text-bg-success">{{ t('متاح') }}</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+
+            {% elif table == 'bookings' %}
+            <tr>
+                <th>{{ t('الرقم') }}</th>
+                <th>{{ t('العميل') }}</th>
+                <th>{{ t('رقم الهاتف') }}</th>
+                <th>{{ t('النشاط') }}</th>
+                <th>{{ t('الخدمة') }}</th>
+                <th>{{ t('الموعد') }}</th>
+                <th>{{ t('السعر (جنيه)') }}</th>
+                <th>{{ t('الحالة') }}</th>
+            </tr>
+            {% for row in rows %}
+            <tr>
+                <td data-title="{{ t('الرقم') }}">{{ row.id }}</td>
+                <td data-title="{{ t('العميل') }}">{{ row.customer_name }}</td>
+                <td data-title="{{ t('رقم الهاتف') }}">{{ row.customer_phone }}</td>
+                <td data-title="{{ t('النشاط') }}">{{ choose(row.business_name, row.business_name_en) }}</td>
+                <td data-title="{{ t('الخدمة') }}">{{ choose(row.service_name, row.service_name_en) }}</td>
+                <td data-title="{{ t('الموعد') }}"><bdi>{{ row.date }} {{ row.start_time }}</bdi></td>
+                <td data-title="{{ t('السعر (جنيه)') }}">{{ row.amount }}</td>
+                <td data-title="{{ t('الحالة') }}"><span class="badge status-{{ row.status }}">{{ t(status_names[row.status]) }}</span></td>
+            </tr>
+            {% endfor %}
+            {% endif %}
+            </table>
         </div>
     </div>
 </div>
