@@ -1,4 +1,4 @@
-# الملف ده بيعمل حساب المدير، وبيتشغل من الترمينال بس
+# ينشئ هذا الملف حساب المدير، ويُشغَّل من Terminal فقط
 from getpass import getpass
 
 from werkzeug.security import generate_password_hash

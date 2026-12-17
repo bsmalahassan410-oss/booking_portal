@@ -26,28 +26,28 @@ STATUS_NAMES = {
 
 # ---------- دوال مساعدة ----------
 
-# الوقت دلوقتي في مصر، مثلاً 2026-12-20 15:30
+# الوقت الحالي في مصر، مثال: 2026-12-20 15:30
 def time_now():
     return datetime.now(ZoneInfo('Africa/Cairo')).strftime('%Y-%m-%d %H:%M')
 
 
-# بترجع صاحب الخدمة اللي عامل تسجيل دخول
+# ترجع مقدم الخدمة المسجل دخوله
 def current_provider():
     if 'user_id' not in session:
         return None
     return get_one('SELECT * FROM providers WHERE user_id = ?', (session['user_id'],))
 
 
-# بترجع المدير لو هو اللي عامل تسجيل دخول
+# ترجع المدير إذا كان هو المسجل دخوله
 def current_admin():
     if 'user_id' not in session:
         return None
     return get_one('SELECT * FROM users WHERE id = ? AND is_admin = 1', (session['user_id'],))
 
 
-# بتحذف حساب صاحب الخدمة وكل حاجة تبعه
+# تحذف حساب مقدم الخدمة وجميع بياناته
 def delete_provider(provider):
-    # بنحذف صور الإيصالات الأول
+    # حذف صور الإيصالات أولًا
     bookings = get_all('''
         SELECT bookings.receipt FROM bookings
         JOIN slots ON bookings.slot_id = slots.id
@@ -59,7 +59,7 @@ def delete_provider(provider):
             if os.path.exists(path):
                 os.remove(path)
 
-    # الترتيب مهم: الجدول اللي مربوط بغيره بيتحذف الأول
+    # الترتيب مهم: الجدول المرتبط بغيره يُحذف أولًا
     slots = get_all('SELECT * FROM slots WHERE provider_id = ?', (provider['id'],))
     for slot in slots:
         run('DELETE FROM bookings WHERE slot_id = ?', (slot['id'],))
@@ -77,7 +77,7 @@ def phone_is_wrong(phone):
 
 # ---------- اللغة ----------
 
-# بترجع الجملة بالإنجليزي لو المستخدم اختار إنجليزي
+# ترجع النص بالإنجليزية إذا اختارها المستخدم
 @app.template_global()
 def t(text):
     if session.get('lang') == 'en' and text in ENGLISH:
@@ -85,7 +85,7 @@ def t(text):
     return text
 
 
-# بترجع الاسم الإنجليزي لو اللغة إنجليزي، ولو مش مكتوب بترجع العربي
+# ترجع الاسم الإنجليزي، وإذا لم يكن موجودًا ترجع العربي
 @app.template_global()
 def choose(arabic, english):
     if session.get('lang') == 'en' and english:
@@ -126,7 +126,7 @@ def provider_page(provider_id):
     services = get_all('SELECT * FROM services WHERE provider_id = ?', (provider_id,))
     all_slots = get_all('SELECT * FROM slots WHERE provider_id = ? ORDER BY date, start_time', (provider_id,))
 
-    # بنعرض المواعيد اللي لسه جاية بس
+    # عرض المواعيد القادمة فقط
     slots = []
     for slot in all_slots:
         if slot['date'] + ' ' + slot['start_time'] > time_now():
@@ -151,7 +151,7 @@ def book(slot_id):
         flash('انتهى وقت هذا الموعد', 'danger')
         return redirect('/provider/' + str(provider['id']))
 
-    # لو صاحب الخدمة كاتب رقم تحويل يبقى لازم إيصال
+    # إذا أضاف مقدم الخدمة بيانات تحويل يصبح الإيصال مطلوبًا
     need_payment = False
     if provider['vodafone_cash'] or provider['instapay']:
         need_payment = True
@@ -167,7 +167,7 @@ def book(slot_id):
         service = get_one('SELECT * FROM services WHERE id = ? AND provider_id = ?',
                           (service_id, provider['id']))
 
-        # نوع الصورة من آخر الاسم
+        # نوع الصورة من نهاية اسم الملف
         file_type = ''
         if receipt and '.' in receipt.filename:
             file_type = receipt.filename.split('.')[-1].lower()
@@ -183,7 +183,7 @@ def book(slot_id):
         elif need_payment and file_type not in ['jpg', 'jpeg', 'png']:
             error = 'يرجى رفع صورة الإيصال بصيغة jpg أو png'
         else:
-            token = secrets.token_hex(16)  # كود سري للينك متابعة الحجز
+            token = secrets.token_hex(16)  # رمز سري لرابط متابعة الحجز
             file_name = ''
             if need_payment:
                 file_name = token + '.' + file_type
@@ -281,13 +281,13 @@ def dashboard():
     slots = get_all('SELECT * FROM slots WHERE provider_id = ? ORDER BY date DESC, start_time DESC',
                     (provider['id'],))
 
-    # البحث والفلترة في الحجوزات
+    # البحث والتصفية في الحجوزات
     search = request.args.get('search', '').strip()
     status = request.args.get('status', '')
     word = '%' + search + '%'
     status_word = status
     if status == '':
-        status_word = '%'  # يعني أي حالة
+        status_word = '%'  # أي حالة
 
     bookings = get_all('''
         SELECT bookings.*, services.name AS service_name, services.name_en AS service_name_en,
@@ -393,7 +393,7 @@ def delete_account():
     return redirect('/')
 
 
-# ---------- لوحة الإدارة (للمدير بس) ----------
+# ---------- لوحة الإدارة (للمدير فقط) ----------
 
 @app.route('/admin')
 def admin():
@@ -404,7 +404,7 @@ def admin():
     search = request.args.get('search', '').strip()
     word = '%' + search + '%'
 
-    # بنجيب بيانات الجدول اللي المدير اختاره
+    # قراءة بيانات الجدول الذي اختاره المدير
     if table == 'users':
         rows = get_all('''
             SELECT users.*, providers.business_name, providers.business_name_en
@@ -444,7 +444,7 @@ def admin():
     else:
         abort(404)
 
-    # الأرقام اللي فوق في الصفحة
+    # الأعداد الظاهرة أعلى الصفحة
     all_bookings = get_one('SELECT COUNT(*) AS total FROM bookings')['total']
     pending = get_one("SELECT COUNT(*) AS total FROM bookings WHERE status = 'pending'")['total']
     confirmed = get_one("SELECT COUNT(*) AS total FROM bookings WHERE status = 'confirmed'")['total']
@@ -455,7 +455,7 @@ def admin():
                            free_slots=free_slots, status_names=STATUS_NAMES)
 
 
-# المدير يغير كلمة مرور صاحب خدمة نسيها
+# تعيين كلمة مرور جديدة لمقدم خدمة نسي كلمة المرور
 @app.route('/admin/user/<int:user_id>', methods=['GET', 'POST'])
 def admin_user(user_id):
     if current_admin() is None:
@@ -571,7 +571,7 @@ def check_slot(provider_id, slot_id, date, start_time, end_time):
         return 'يجب أن يكون وقت النهاية بعد وقت البداية'
     if date + ' ' + start_time <= time_now():
         return 'لا يمكن إضافة موعد في وقت سابق'
-    # نشوف لو فيه ميعاد تاني في نفس الوقت
+    # البحث عن موعد آخر في الوقت نفسه
     other = get_one('''
         SELECT * FROM slots
         WHERE provider_id = ? AND id != ? AND date = ? AND start_time < ? AND end_time > ?
@@ -645,7 +645,7 @@ def delete_slot(slot_id):
 
 # ---------- الحجوزات: تأكيد ورفض وإلغاء ----------
 
-# بترجع الحجز لو تبع صاحب الخدمة ده بس
+# ترجع الحجز إذا كان تابعًا لمقدم الخدمة
 def get_my_booking(booking_id, provider_id):
     return get_one('''
         SELECT bookings.* FROM bookings
@@ -677,7 +677,7 @@ def change_booking(booking_id, action):
     return redirect('/dashboard')
 
 
-# صورة الإيصال لصاحب الخدمة بس
+# صورة الإيصال لمقدم الخدمة فقط
 @app.route('/receipt/<int:booking_id>')
 def receipt(booking_id):
     provider = current_provider()

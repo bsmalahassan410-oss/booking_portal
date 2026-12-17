@@ -8,12 +8,12 @@ DB_FILE = os.path.join(FOLDER, 'booking.db')
 
 def connect():
     conn = sqlite3.connect(DB_FILE)
-    conn.row_factory = sqlite3.Row  # عشان نكتب row['name'] بدل row[0]
+    conn.row_factory = sqlite3.Row  # للوصول إلى العمود باسمه
     conn.execute('PRAGMA foreign_keys = ON')
     return conn
 
 
-# بترجع كل الصفوف
+# ترجع كل الصفوف
 def get_all(sql, values=()):
     conn = connect()
     rows = conn.execute(sql, values).fetchall()
@@ -21,7 +21,7 @@ def get_all(sql, values=()):
     return rows
 
 
-# بترجع صف واحد بس، أو None لو مش موجود
+# ترجع صفًا واحدًا فقط
 def get_one(sql, values=()):
     conn = connect()
     row = conn.execute(sql, values).fetchone()
@@ -29,7 +29,7 @@ def get_one(sql, values=()):
     return row
 
 
-# للإضافة والتعديل والحذف، وبترجع رقم الصف الجديد
+# للإضافة والتعديل والحذف، وترجع رقم الصف الجديد
 def run(sql, values=()):
     conn = connect()
     cursor = conn.execute(sql, values)
