@@ -14,6 +14,9 @@ ENGLISH = {
     'احجز الآن': 'Book Now',
     'لا توجد نتائج': 'No results',
     'بحث': 'Search',
+    'اختر مقدم الخدمة': 'Choose a provider',
+    'اختر الموعد المناسب': 'Pick a suitable time',
+    'أرسل طلبك وتابع حالته': 'Send your request and track it',
 
     # صفحة مقدم الخدمة والحجز
     'الخدمات': 'Services',

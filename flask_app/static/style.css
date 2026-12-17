@@ -15,6 +15,59 @@ body {
     overflow: hidden;
 }
 
+/* الجزء العلوي في صفحات العميل */
+.hero {
+    background: linear-gradient(135deg, #00796b, #004d43);
+    color: white;
+    border-radius: 16px;
+    padding: 40px 20px;
+}
+
+.hero h1 {
+    color: white;
+}
+
+/* خطوات الحجز */
+.step {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+    margin: 0 auto 8px;
+    border-radius: 50%;
+    background-color: #f07a1a;
+    color: white;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+/* أول حرف من اسم مقدم الخدمة */
+.letter {
+    width: 56px;
+    height: 56px;
+    line-height: 56px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    background-color: #e0f2ef;
+    color: #00796b;
+    font-size: 26px;
+    font-weight: bold;
+    text-align: center;
+}
+
+.price {
+    color: #00796b;
+    font-weight: bold;
+}
+
+.slot-time {
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.slot:not(.booked):hover {
+    background-color: #e0f2ef;
+}
+
 /* كارت مقدم الخدمة في الصفحة الرئيسية */
 .provider-card {
     transition: 0.2s;

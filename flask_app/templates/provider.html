@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
 {% block content %}
 
-<div class="text-center mb-4">
+<div class="hero text-center mb-4">
+    <div class="letter mx-auto">{{ choose(provider.business_name, provider.business_name_en)[0] }}</div>
     <h1>{{ choose(provider.business_name, provider.business_name_en) }}</h1>
-    <p class="text-muted">{{ choose(provider.bio, provider.bio_en) }}</p>
+    <p class="mb-0">{{ choose(provider.bio, provider.bio_en) }}</p>
 </div>
 
 <div class="row">
@@ -12,8 +13,11 @@
             <h4>{{ t('الخدمات') }}</h4>
             {% for service in services %}
             <div class="border-bottom py-2">
-                <b>{{ choose(service.name, service.name_en) }}</b><br>
-                <span class="text-muted">{{ service.price }} {{ t('جنيه -') }} {{ service.duration }} {{ t('دقيقة') }}</span>
+                <b>{{ choose(service.name, service.name_en) }}</b>
+                <div class="d-flex justify-content-between">
+                    <span class="text-muted">{{ service.duration }} {{ t('دقيقة') }}</span>
+                    <span class="price">{{ service.price }} {{ t('جنيه') }}</span>
+                </div>
             </div>
             {% else %}
             <p class="text-muted">{{ t('لا توجد خدمات حاليًا') }}</p>
@@ -27,9 +31,9 @@
             <div class="row">
                 {% for slot in slots %}
                 <div class="col-md-4 col-6 mb-3">
-                    <div class="border rounded p-2 text-center {% if slot.is_booked %}booked{% endif %}">
-                        <b>{{ slot.date }}</b><br>
-                        {{ t('من') }} {{ slot.start_time }} {{ t('إلى') }} {{ slot.end_time }}<br>
+                    <div class="slot border rounded p-2 text-center h-100 {% if slot.is_booked %}booked{% endif %}">
+                        <div class="text-muted">{{ slot.date }}</div>
+                        <div class="slot-time" dir="ltr">{{ slot.start_time }} - {{ slot.end_time }}</div>
                         {% if slot.is_booked %}
                             <span>{{ t('🔒 محجوز') }}</span>
                         {% else %}

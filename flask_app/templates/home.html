@@ -1,20 +1,35 @@
 {% extends 'base.html' %}
 {% block content %}
 
-<div class="text-center mb-4">
+<div class="hero text-center mb-4">
     <h1>{{ t('بوابة الحجز الذكية') }}</h1>
-    <p class="text-muted">{{ t('اختر مقدم الخدمة والموعد المناسب، واحجز مباشرة دون الحاجة إلى حساب') }}</p>
+    <p>{{ t('اختر مقدم الخدمة والموعد المناسب، واحجز مباشرة دون الحاجة إلى حساب') }}</p>
+    <form method="get" action="/" class="d-flex gap-2 mx-auto" style="max-width: 500px">
+        <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="{{ t('ابحث باسم مقدم الخدمة أو الخدمة') }}">
+        <button class="btn btn-light">{{ t('بحث') }}</button>
+    </form>
 </div>
 
-<form method="get" action="/" class="d-flex gap-2 mx-auto mb-4" style="max-width: 500px">
-    <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="{{ t('ابحث باسم مقدم الخدمة أو الخدمة') }}">
-    <button class="btn btn-main">{{ t('بحث') }}</button>
-</form>
+<div class="row text-center mb-4">
+    <div class="col-4">
+        <div class="step">1</div>
+        {{ t('اختر مقدم الخدمة') }}
+    </div>
+    <div class="col-4">
+        <div class="step">2</div>
+        {{ t('اختر الموعد المناسب') }}
+    </div>
+    <div class="col-4">
+        <div class="step">3</div>
+        {{ t('أرسل طلبك وتابع حالته') }}
+    </div>
+</div>
 
 <div class="row justify-content-center">
     {% for provider in providers %}
     <div class="col-md-4 mb-3">
         <div class="card provider-card p-3 h-100">
+            <div class="letter">{{ choose(provider.business_name, provider.business_name_en)[0] }}</div>
             <h4>{{ choose(provider.business_name, provider.business_name_en) }}</h4>
             <p class="text-muted">{{ choose(provider.bio, provider.bio_en) }}</p>
             <a href="/provider/{{ provider.id }}" class="btn btn-main mt-auto">{{ t('احجز الآن') }}</a>
