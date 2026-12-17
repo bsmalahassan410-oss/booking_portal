@@ -398,36 +398,104 @@ ADMIN_TABLES = {
 }
 
 
+STATUS_COLORS = {
+    'قيد المراجعة': 'text-bg-warning',
+    'مؤكد': 'text-bg-success',
+    'مرفوض': 'text-bg-danger',
+    'ملغي': 'text-bg-secondary',
+    'متاح': 'text-bg-success',
+    'محجوز': 'text-bg-secondary',
+}
+
+
+# بترجع جملة SQL بتاعة الجدول، ومعاها الأسامي بدل الأرقام عن طريق JOIN
+def admin_sql(table):
+    business = 'providers.business_name'
+    service = 'services.name'
+    if session.get('lang') == 'en':
+        # الاسم الإنجليزي، ولو فاضي بنجيب العربي
+        business = "COALESCE(NULLIF(providers.business_name_en, ''), providers.business_name)"
+        service = "COALESCE(NULLIF(services.name_en, ''), services.name)"
+
+    if table == 'users':
+        return f'''
+            SELECT users.id AS "الرقم", username AS "اسم المستخدم", {business} AS "النشاط",
+                   CASE is_admin WHEN 1 THEN 'مدير' ELSE 'مقدم خدمة' END AS "نوع الحساب"
+            FROM users LEFT JOIN providers ON providers.user_id = users.id
+            ORDER BY users.id DESC'''
+    if table == 'providers':
+        return f'''
+            SELECT providers.id AS "الرقم", {business} AS "النشاط",
+                   (SELECT COUNT(*) FROM services WHERE provider_id = providers.id) AS "عدد الخدمات",
+                   (SELECT COUNT(*) FROM slots WHERE provider_id = providers.id) AS "عدد المواعيد",
+                   vodafone_cash AS "فودافون كاش", whatsapp AS "واتساب"
+            FROM providers ORDER BY providers.id DESC'''
+    if table == 'services':
+        return f'''
+            SELECT services.id AS "الرقم", {service} AS "الخدمة", {business} AS "النشاط",
+                   price AS "السعر (جنيه)", duration AS "المدة (بالدقائق)"
+            FROM services JOIN providers ON services.provider_id = providers.id
+            ORDER BY services.id DESC'''
+    if table == 'slots':
+        return f'''
+            SELECT slots.id AS "الرقم", {business} AS "النشاط", date AS "التاريخ",
+                   start_time AS "وقت البداية", end_time AS "وقت النهاية",
+                   CASE is_booked WHEN 1 THEN 'محجوز' ELSE 'متاح' END AS "الحالة"
+            FROM slots JOIN providers ON slots.provider_id = providers.id
+            ORDER BY date DESC, start_time DESC'''
+    return f'''
+        SELECT bookings.id AS "الرقم", customer_name AS "العميل", customer_phone AS "رقم الهاتف",
+               {business} AS "النشاط", {service} AS "الخدمة",
+               slots.date || ' ' || slots.start_time AS "الموعد", amount AS "السعر (جنيه)",
+               CASE status WHEN 'pending' THEN 'قيد المراجعة' WHEN 'confirmed' THEN 'مؤكد'
+                           WHEN 'rejected' THEN 'مرفوض' ELSE 'ملغي' END AS "الحالة"
+        FROM bookings
+        JOIN slots ON bookings.slot_id = slots.id
+        JOIN services ON bookings.service_id = services.id
+        JOIN providers ON slots.provider_id = providers.id
+        ORDER BY bookings.id DESC'''
+
+
 @app.route('/admin')
 def admin():
     if current_admin() is None:
         return redirect('/login')
 
-    # لازم اسم الجدول يكون من القايمة اللي فوق
     table = request.args.get('table', 'bookings')
     if table not in ADMIN_TABLES:
         abort(404)
 
+    # عدد الصفوف في كل جدول
     counts = {}
     for name in ADMIN_TABLES:
         counts[name] = get_one('SELECT COUNT(*) AS total FROM ' + name)['total']
 
-    columns = [column['name'] for column in get_all('PRAGMA table_info(' + table + ')')]
-    hidden = ['password', 'token']  # بيانات سرية مش بتظهر حتى للمدير
+    pending = get_one("SELECT COUNT(*) AS total FROM bookings WHERE status = 'pending'")['total']
+    confirmed = get_one("SELECT COUNT(*) AS total FROM bookings WHERE status = 'confirmed'")['total']
+    free_slots = get_one('SELECT COUNT(*) AS total FROM slots WHERE is_booked = 0')['total']
+    summary = [
+        ('كل الحجوزات', counts['bookings']),
+        ('حجوزات قيد المراجعة', pending),
+        ('حجوزات مؤكدة', confirmed),
+        ('مواعيد غير محجوزة', free_slots),
+    ]
 
     # البحث: بنشوف الكلمة موجودة في أي خانة من الصف
     search = request.args.get('search', '').strip()
+    all_rows = get_all(admin_sql(table))
+    columns = []
+    if all_rows:
+        columns = all_rows[0].keys()
     rows = []
-    for row in get_all('SELECT * FROM ' + table + ' ORDER BY id DESC'):
+    for row in all_rows:
         text = ''
         for column in columns:
-            if column not in hidden:
-                text = text + ' ' + str(row[column])
+            text = text + ' ' + str(t(row[column]))
         if search.lower() in text.lower():
             rows.append(row)
 
-    return render_template('admin.html', tables=ADMIN_TABLES, table=table, counts=counts,
-                           columns=columns, hidden=hidden, rows=rows, search=search)
+    return render_template('admin.html', tables=ADMIN_TABLES, table=table, counts=counts, summary=summary,
+                           columns=columns, rows=rows, colors=STATUS_COLORS, search=search)
 
 
 # المدير يغير كلمة مرور صاحب خدمة نسيها

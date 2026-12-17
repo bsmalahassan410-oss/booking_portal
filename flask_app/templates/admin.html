@@ -3,45 +3,72 @@
 
 <h2 class="mb-3">{{ t('لوحة الإدارة') }}</h2>
 
-<div class="d-flex flex-wrap gap-2 mb-3">
-    {% for name in tables %}
-    <a href="/admin?table={{ name }}" class="btn {% if name == table %}btn-main{% else %}btn-outline-secondary{% endif %}">
-        {{ t(tables[name]) }} ({{ counts[name] }})
-    </a>
+<div class="row g-3 mb-4">
+    {% for title, number in summary %}
+    <div class="col-6 col-lg-3">
+        <div class="card p-3 text-center h-100">
+            <div class="admin-number">{{ number }}</div>
+            <div class="text-muted">{{ t(title) }}</div>
+        </div>
+    </div>
     {% endfor %}
 </div>
 
-<div class="card p-3">
-    <div class="d-flex justify-content-between align-items-center mb-2">
-        <h4>{{ t(tables[table]) }}</h4>
-        <span class="text-muted" dir="ltr">SELECT * FROM {{ table }}</span>
-    </div>
-
-    <form method="get" action="/admin" class="d-flex gap-2 mb-3">
-        <input type="hidden" name="table" value="{{ table }}">
-        <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="{{ t('ابحث في هذا الجدول') }}">
-        <button class="btn btn-main">{{ t('بحث') }}</button>
-    </form>
-
-    <div class="table-responsive">
-        <table class="table align-middle">
-            <tr>
-                {% for column in columns %}<th>{{ column }}</th>{% endfor %}
-                {% if table == 'users' %}<th>{{ t('إجراء') }}</th>{% endif %}
-            </tr>
-            {% for row in rows %}
-            <tr>
-                {% for column in columns %}
-                <td>{% if column in hidden %}••••••{% elif row[column] is none %}-{% else %}{{ row[column] }}{% endif %}</td>
-                {% endfor %}
-                {% if table == 'users' %}
-                <td>{% if not row['is_admin'] %}<a href="/admin/user/{{ row['id'] }}" class="btn btn-outline-secondary btn-sm">{{ t('إدارة') }}</a>{% endif %}</td>
-                {% endif %}
-            </tr>
+<div class="row g-3">
+    <div class="col-lg-3">
+        <div class="card p-2 admin-menu">
+            {% for name in tables %}
+            <a href="/admin?table={{ name }}" {% if name == table %}class="active"{% endif %}>
+                <span>{{ t(tables[name]) }}</span><span>{{ counts[name] }}</span>
+            </a>
             {% endfor %}
-        </table>
+        </div>
     </div>
-    {% if not rows %}<p class="text-muted text-center">{{ t('لا توجد نتائج') }}</p>{% endif %}
+
+    <div class="col-lg-9">
+        <div class="card p-3">
+            <h4 class="mb-3">{{ t(tables[table]) }}</h4>
+
+            <form method="get" action="/admin" class="d-flex gap-2 mb-3">
+                <input type="hidden" name="table" value="{{ table }}">
+                <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="{{ t('ابحث في هذا الجدول') }}">
+                <button class="btn btn-main">{{ t('بحث') }}</button>
+            </form>
+
+            {% if rows %}
+            <table class="table align-middle admin-table">
+                <thead>
+                    <tr>
+                        {% for column in columns %}<th>{{ t(column) }}</th>{% endfor %}
+                        {% if table == 'users' %}<th>{{ t('إجراء') }}</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        {% for column in columns %}
+                        <td data-title="{{ t(column) }}">
+                            {% if column == 'الحالة' %}
+                            <span class="badge {{ colors[row[column]] }}">{{ t(row[column]) }}</span>
+                            {% elif row[column] is none or row[column] == '' %}-
+                            {% else %}<bdi>{{ t(row[column]) }}</bdi>{% endif %}
+                        </td>
+                        {% endfor %}
+                        {% if table == 'users' %}
+                        <td data-title="{{ t('إجراء') }}">
+                            {% if row['نوع الحساب'] == 'مدير' %}-{% else %}
+                            <a href="/admin/user/{{ row['الرقم'] }}" class="btn btn-outline-secondary btn-sm">{{ t('إدارة') }}</a>{% endif %}
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="text-muted text-center my-4">{{ t('لا توجد نتائج') }}</p>
+            {% endif %}
+        </div>
+    </div>
 </div>
 
 {% endblock %}

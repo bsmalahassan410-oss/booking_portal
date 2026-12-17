@@ -39,3 +39,72 @@ h1, h2, h3, h4 {
     background-color: #eeeeee;
     color: #777777;
 }
+
+/* لوحة الإدارة */
+.admin-number {
+    font-size: 30px;
+    font-weight: bold;
+    color: #00796b;
+}
+
+.admin-menu a {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: #333333;
+    text-decoration: none;
+}
+
+.admin-menu a:hover {
+    background-color: #e8f3f1;
+}
+
+.admin-menu a.active {
+    background-color: #00796b;
+    color: white;
+}
+
+.admin-table th {
+    color: #00796b;
+    background-color: #f0f6f5;
+    white-space: nowrap;
+}
+
+/* على الموبايل كل صف بيظهر ككارت، والعنوان جنب القيمة */
+@media (max-width: 991px) {
+    .admin-menu {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .admin-menu a {
+        gap: 8px;
+        padding: 6px 10px;
+    }
+
+    .admin-table thead {
+        display: none;
+    }
+
+    .admin-table tr {
+        display: block;
+        border: 1px solid #dddddd;
+        border-radius: 10px;
+        margin-bottom: 12px;
+        padding: 6px 12px;
+    }
+
+    .admin-table td {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        border: none;
+        padding: 5px 0;
+    }
+
+    .admin-table td::before {
+        content: attr(data-title);
+        color: #777777;
+    }
+}
