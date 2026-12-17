@@ -16,14 +16,14 @@
                 <span class="text-muted">{{ service.price }} {{ t('جنيه -') }} {{ service.duration }} {{ t('دقيقة') }}</span>
             </div>
             {% else %}
-            <p class="text-muted">{{ t('لسه مفيش خدمات') }}</p>
+            <p class="text-muted">{{ t('لا توجد خدمات حاليًا') }}</p>
             {% endfor %}
         </div>
     </div>
 
     <div class="col-md-8">
         <div class="card p-3">
-            <h4>{{ t('المواعيد') }}</h4>
+            <h4>{{ t('المواعيد المتاحة') }}</h4>
             <div class="row">
                 {% for slot in slots %}
                 <div class="col-md-4 col-6 mb-3">
@@ -38,7 +38,7 @@
                     </div>
                 </div>
                 {% else %}
-                <p class="text-muted">{{ t('مفيش مواعيد متاحة دلوقتي') }}</p>
+                <p class="text-muted">{{ t('لا توجد مواعيد متاحة حاليًا') }}</p>
                 {% endfor %}
             </div>
         </div>
@@ -47,7 +47,7 @@
 
 {% if provider.whatsapp %}
 <p class="text-center mt-3">
-    <a href="https://wa.me/2{{ provider.whatsapp }}" target="_blank" class="btn btn-success">{{ t('💬 مساعدة على واتساب') }}</a>
+    <a href="https://wa.me/2{{ provider.whatsapp }}" target="_blank" class="btn btn-success">{{ t('💬 تواصل عبر واتساب') }}</a>
 </p>
 {% endif %}
 

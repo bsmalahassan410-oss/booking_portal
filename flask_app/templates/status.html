@@ -5,17 +5,17 @@
     {% if booking.status == 'pending' %}
         <h1>⏳</h1>
         <h3>{{ t('حجزك قيد المراجعة') }}</h3>
-        <p>{{ t('الميعاد محجوز ليك، وصاحب الخدمة هيراجع التحويل ويأكد الحجز') }}</p>
+        <p>{{ t('تم استلام طلبك وحجز الموعد مؤقتًا حتى يراجعه مقدم الخدمة') }}</p>
     {% elif booking.status == 'confirmed' %}
         <h1>✅</h1>
         <h3>{{ t('تم تأكيد حجزك') }}</h3>
     {% elif booking.status == 'rejected' %}
         <h1>❌</h1>
-        <h3>{{ t('الحجز اترفض') }}</h3>
-        <p>{{ t('تواصل مع صاحب الخدمة لو فيه مشكلة في التحويل') }}</p>
+        <h3>{{ t('تم رفض الحجز') }}</h3>
+        <p>{{ t('للاستفسار، يرجى التواصل مع مقدم الخدمة') }}</p>
     {% else %}
         <h1>🚫</h1>
-        <h3>{{ t('الحجز اتلغى') }}</h3>
+        <h3>{{ t('تم إلغاء الحجز') }}</h3>
     {% endif %}
 
     <div class="alert alert-info">
@@ -24,10 +24,10 @@
         📅 {{ booking.date }} {{ t('⏰ من') }} {{ booking.start_time }} {{ t('إلى') }} {{ booking.end_time }}
     </div>
 
-    <p class="text-muted">{{ t('احفظ لينك الصفحة دي عشان تتابع حجزك') }}</p>
+    <p class="text-muted">{{ t('احتفظ برابط هذه الصفحة لمتابعة حالة حجزك') }}</p>
 
     {% if booking.whatsapp %}
-    <a href="https://wa.me/2{{ booking.whatsapp }}" target="_blank" class="btn btn-success mb-2">{{ t('💬 تواصل على واتساب') }}</a>
+    <a href="https://wa.me/2{{ booking.whatsapp }}" target="_blank" class="btn btn-success mb-2">{{ t('💬 تواصل عبر واتساب') }}</a>
     {% endif %}
     <a href="/provider/{{ booking.provider_id }}" class="btn btn-outline-secondary">{{ t('الرجوع إلى') }} {{ choose(booking.business_name, booking.business_name_en) }}</a>
 </div>

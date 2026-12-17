@@ -3,11 +3,11 @@
 
 <div class="text-center mb-4">
     <h1>{{ t('بوابة الحجز الذكية') }}</h1>
-    <p class="text-muted">{{ t('اختار صاحب الخدمة، وشوف المواعيد المتاحة، واحجز من غير ما تعمل حساب') }}</p>
+    <p class="text-muted">{{ t('اختر مقدم الخدمة والموعد المناسب، واحجز مباشرة دون الحاجة إلى حساب') }}</p>
 </div>
 
 <form method="get" action="/" class="d-flex gap-2 mx-auto mb-4" style="max-width: 500px">
-    <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="{{ t('ابحث باسم صاحب الخدمة أو الخدمة') }}">
+    <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="{{ t('ابحث باسم مقدم الخدمة أو الخدمة') }}">
     <button class="btn btn-main">{{ t('بحث') }}</button>
 </form>
 
@@ -21,7 +21,7 @@
         </div>
     </div>
     {% else %}
-    <p class="text-center text-muted">{{ t('مفيش نتائج') }}</p>
+    <p class="text-center text-muted">{{ t('لا توجد نتائج') }}</p>
     {% endfor %}
 </div>
 

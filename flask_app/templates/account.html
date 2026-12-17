@@ -9,7 +9,7 @@
         <label class="form-label">{{ t('اسم المستخدم') }}</label>
         <input type="text" name="username" value="{{ username }}" class="form-control mb-3" required>
 
-        <label class="form-label">{{ t('كلمة المرور الجديدة (سيبها فاضية لو مش هتغيرها)') }}</label>
+        <label class="form-label">{{ t('كلمة المرور الجديدة (اختياري)') }}</label>
         <input type="password" name="new_password" class="form-control mb-3" autocomplete="new-password">
 
         <label class="form-label">{{ t('كلمة المرور الحالية') }}</label>
@@ -23,12 +23,12 @@
 <div class="card mx-auto border-danger" style="max-width: 500px">
     <form method="post" action="/account/delete" class="p-4">
         <h5 class="text-danger">{{ t('حذف الحساب') }}</h5>
-        <p>{{ t('هيتحذف النشاط وكل خدماته ومواعيده وحجوزاته، ومش هينفع ترجعهم') }}</p>
+        <p>{{ t('سيتم حذف النشاط وجميع خدماته ومواعيده وحجوزاته، ولا يمكن التراجع عن ذلك') }}</p>
         <p><b>{{ choose(provider.business_name, provider.business_name_en) }}</b></p>
 
         <label class="form-label">{{ t('كلمة المرور الحالية') }}</label>
         <input type="password" name="password" class="form-control mb-3" autocomplete="current-password" required>
-        <button class="btn btn-danger w-100">{{ t('احذف الحساب نهائيًا') }}</button>
+        <button class="btn btn-danger w-100">{{ t('حذف الحساب نهائيًا') }}</button>
     </form>
 </div>
 

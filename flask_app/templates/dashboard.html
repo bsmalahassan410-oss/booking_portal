@@ -10,14 +10,14 @@
 </div>
 
 <div class="card p-3 mb-3">
-    <b>{{ t('🔗 لينك الحجز اللي تبعته لعملائك:') }}</b>
+    <b>{{ t('🔗 رابط صفحة الحجز الخاصة بك:') }}</b>
     <a href="/provider/{{ provider.id }}">{{ request.host_url }}provider/{{ provider.id }}</a>
 </div>
 
 <div class="card p-3 mb-3" id="bookings">
     <h4>{{ t('الحجوزات') }}</h4>
     <form method="get" action="/dashboard" class="d-flex gap-2 mb-3">
-        <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="{{ t('ابحث باسم العميل أو رقم الموبايل') }}">
+        <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="{{ t('ابحث باسم العميل أو رقم الهاتف') }}">
         <select name="status" class="form-select" style="max-width: 180px">
             <option value="">{{ t('كل الحجوزات') }}</option>
             {% for key, name in status_names.items() %}
@@ -30,7 +30,7 @@
     <div class="table-responsive">
     <table class="table align-middle">
         <tr>
-            <th>{{ t('رقم') }}</th><th>{{ t('العميل') }}</th><th>{{ t('الموبايل') }}</th><th>{{ t('الخدمة') }}</th><th>{{ t('الميعاد') }}</th><th>{{ t('الدفع') }}</th><th>{{ t('الحالة') }}</th><th>{{ t('إجراء') }}</th>
+            <th>{{ t('رقم') }}</th><th>{{ t('العميل') }}</th><th>{{ t('رقم الهاتف') }}</th><th>{{ t('الخدمة') }}</th><th>{{ t('الموعد') }}</th><th>{{ t('الدفع') }}</th><th>{{ t('الحالة') }}</th><th>{{ t('إجراء') }}</th>
         </tr>
         {% for booking in bookings %}
         <tr>
@@ -53,17 +53,17 @@
                     <button class="btn btn-success btn-sm">{{ t('تأكيد') }}</button>
                 </form>
                 <form method="post" action="/booking/{{ booking.id }}/reject" class="d-inline">
-                    <button class="btn btn-danger btn-sm" onclick="return confirm('{{ t('ترفض الحجز؟') }}')">{{ t('رفض') }}</button>
+                    <button class="btn btn-danger btn-sm" onclick="return confirm('{{ t('هل تريد رفض هذا الحجز؟') }}')">{{ t('رفض') }}</button>
                 </form>
                 {% elif booking.status == 'confirmed' %}
                 <form method="post" action="/booking/{{ booking.id }}/cancel" class="d-inline">
-                    <button class="btn btn-outline-danger btn-sm" onclick="return confirm('{{ t('تلغي الحجز؟') }}')">{{ t('إلغاء') }}</button>
+                    <button class="btn btn-outline-danger btn-sm" onclick="return confirm('{{ t('هل تريد إلغاء هذا الحجز؟') }}')">{{ t('إلغاء') }}</button>
                 </form>
                 {% endif %}
             </td>
         </tr>
         {% else %}
-        <tr><td colspan="8" class="text-center text-muted">{{ t('مفيش حجوزات') }}</td></tr>
+        <tr><td colspan="8" class="text-center text-muted">{{ t('لا توجد حجوزات') }}</td></tr>
         {% endfor %}
     </table>
     </div>
@@ -85,7 +85,7 @@
                     <td class="text-end">
                         <a href="/service/edit/{{ service.id }}" class="btn btn-outline-secondary btn-sm">{{ t('تعديل') }}</a>
                         <form method="post" action="/service/delete/{{ service.id }}" class="d-inline">
-                            <button class="btn btn-outline-danger btn-sm" onclick="return confirm('{{ t('هل تريد الحذف؟') }}')">{{ t('حذف') }}</button>
+                            <button class="btn btn-outline-danger btn-sm" onclick="return confirm('{{ t('هل أنت متأكد من الحذف؟') }}')">{{ t('حذف') }}</button>
                         </form>
                     </td>
                 </tr>
@@ -98,7 +98,7 @@
         <div class="card p-3" id="slots">
             <div class="d-flex justify-content-between">
                 <h4>{{ t('المواعيد') }}</h4>
-                <a href="/slot/add" class="btn btn-main btn-sm">{{ t('+ إضافة ميعاد') }}</a>
+                <a href="/slot/add" class="btn btn-main btn-sm">{{ t('+ إضافة موعد') }}</a>
             </div>
             <table class="table align-middle">
                 {% for slot in slots %}
@@ -114,7 +114,7 @@
                         {% if not slot.is_booked %}
                         <a href="/slot/edit/{{ slot.id }}" class="btn btn-outline-secondary btn-sm">{{ t('تعديل') }}</a>
                         <form method="post" action="/slot/delete/{{ slot.id }}" class="d-inline">
-                            <button class="btn btn-outline-danger btn-sm" onclick="return confirm('{{ t('هل تريد الحذف؟') }}')">{{ t('حذف') }}</button>
+                            <button class="btn btn-outline-danger btn-sm" onclick="return confirm('{{ t('هل أنت متأكد من الحذف؟') }}')">{{ t('حذف') }}</button>
                         </form>
                         {% endif %}
                     </td>

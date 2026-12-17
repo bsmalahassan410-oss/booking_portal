@@ -110,11 +110,11 @@ def book(slot_id):
 
     # منع الحجز المزدوج
     if slot['is_booked'] == 1:
-        flash('الميعاد ده اتحجز خلاص، اختار ميعاد تاني', 'danger')
+        flash('هذا الموعد محجوز بالفعل، يرجى اختيار موعد آخر', 'danger')
         return redirect('/provider/' + str(provider['id']))
 
     if slot['date'] + ' ' + slot['start_time'] <= time_now():
-        flash('الميعاد ده وقته عدى', 'danger')
+        flash('انتهى وقت هذا الموعد', 'danger')
         return redirect('/provider/' + str(provider['id']))
 
     # لو صاحب الخدمة كاتب رقم تحويل يبقى لازم إيصال
@@ -139,15 +139,15 @@ def book(slot_id):
             file_type = receipt.filename.split('.')[-1].lower()
 
         if service is None:
-            error = 'اختار الخدمة'
+            error = 'اختر الخدمة'
         elif name == '':
-            error = 'اكتب اسمك'
+            error = 'يرجى إدخال الاسم'
         elif phone_is_wrong(phone):
-            error = 'رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 01'
+            error = 'يجب أن يتكون رقم الهاتف من 11 رقمًا ويبدأ بـ 01'
         elif need_payment and transfer_from == '':
-            error = 'اكتب الرقم اللي حولت منه'
+            error = 'يرجى إدخال الرقم أو العنوان المحوَّل منه'
         elif need_payment and file_type not in ['jpg', 'jpeg', 'png']:
-            error = 'ارفع صورة الإيصال (jpg أو png)'
+            error = 'يرجى رفع صورة الإيصال بصيغة jpg أو png'
         else:
             token = secrets.token_hex(16)  # كود سري للينك متابعة الحجز
             file_name = ''
@@ -197,18 +197,18 @@ def register():
 
         old_user = get_one('SELECT * FROM users WHERE username = ?', (username,))
         if username == '' or business_name == '':
-            error = 'اكتب كل البيانات'
+            error = 'يرجى إدخال جميع البيانات'
         elif len(password) < 8:
-            error = 'كلمة المرور لازم تكون 8 حروف على الأقل'
+            error = 'يجب ألا تقل كلمة المرور عن 8 أحرف'
         elif old_user is not None:
-            error = 'اسم المستخدم ده موجود قبل كده'
+            error = 'اسم المستخدم مستخدم بالفعل'
         else:
             user_id = run('INSERT INTO users (username, password) VALUES (?, ?)',
                           (username, generate_password_hash(password)))
             run('INSERT INTO providers (user_id, business_name) VALUES (?, ?)',
                 (user_id, business_name))
             session['user_id'] = user_id
-            flash('تم إنشاء الحساب. ضيف خدماتك ومواعيدك', 'success')
+            flash('تم إنشاء الحساب بنجاح، يمكنك الآن إضافة خدماتك ومواعيدك', 'success')
             return redirect('/dashboard')
     return render_template('register.html', error=error)
 
@@ -223,7 +223,7 @@ def login():
         if user is not None and check_password_hash(user['password'], password):
             session['user_id'] = user['id']
             return redirect('/dashboard')
-        error = 'اسم المستخدم أو كلمة المرور غلط'
+        error = 'اسم المستخدم أو كلمة المرور غير صحيحة'
     return render_template('login.html', error=error)
 
 
@@ -286,11 +286,11 @@ def settings():
         whatsapp = request.form.get('whatsapp', '').strip()
 
         if business_name == '':
-            error = 'اكتب اسم النشاط'
+            error = 'يرجى إدخال اسم النشاط'
         elif vodafone_cash != '' and phone_is_wrong(vodafone_cash):
-            error = 'رقم فودافون كاش غلط'
+            error = 'رقم فودافون كاش غير صحيح'
         elif whatsapp != '' and phone_is_wrong(whatsapp):
-            error = 'رقم الواتساب غلط'
+            error = 'رقم واتساب غير صحيح'
         else:
             run('''
                 UPDATE providers
@@ -299,7 +299,7 @@ def settings():
                 WHERE id = ?
             ''', (business_name, business_name_en, bio, bio_en,
                   vodafone_cash, instapay, whatsapp, provider['id']))
-            flash('تم حفظ البيانات', 'success')
+            flash('تم حفظ البيانات بنجاح', 'success')
             return redirect('/dashboard')
     return render_template('settings.html', provider=provider, error=error)
 
@@ -322,19 +322,19 @@ def account():
 
         other_user = get_one('SELECT * FROM users WHERE username = ? AND id != ?', (username, user['id']))
         if not check_password_hash(user['password'], password):
-            error = 'كلمة المرور الحالية غلط'
+            error = 'كلمة المرور الحالية غير صحيحة'
         elif username == '':
-            error = 'اكتب اسم المستخدم'
+            error = 'يرجى إدخال اسم المستخدم'
         elif other_user is not None:
-            error = 'اسم المستخدم ده موجود قبل كده'
+            error = 'اسم المستخدم مستخدم بالفعل'
         elif new_password != '' and len(new_password) < 8:
-            error = 'كلمة المرور لازم تكون 8 حروف على الأقل'
+            error = 'يجب ألا تقل كلمة المرور عن 8 أحرف'
         else:
             run('UPDATE users SET username = ? WHERE id = ?', (username, user['id']))
             if new_password != '':
                 run('UPDATE users SET password = ? WHERE id = ?',
                     (generate_password_hash(new_password), user['id']))
-            flash('تم حفظ البيانات', 'success')
+            flash('تم حفظ البيانات بنجاح', 'success')
             return redirect('/dashboard')
     return render_template('account.html', provider=provider, username=username, error=error)
 
@@ -347,7 +347,7 @@ def delete_account():
 
     user = get_one('SELECT * FROM users WHERE id = ?', (provider['user_id'],))
     if not check_password_hash(user['password'], request.form.get('password', '')):
-        flash('كلمة المرور الحالية غلط', 'danger')
+        flash('كلمة المرور الحالية غير صحيحة', 'danger')
         return redirect('/account')
 
     # بنحذف صور الإيصالات الأول
@@ -377,11 +377,11 @@ def delete_account():
 
 def check_service(name, price, duration):
     if name == '':
-        return 'اكتب اسم الخدمة'
+        return 'يرجى إدخال اسم الخدمة'
     if not price.isdigit():
-        return 'السعر لازم يكون رقم صحيح'
+        return 'يجب أن يكون السعر رقمًا صحيحًا'
     if not duration.isdigit() or int(duration) < 5 or int(duration) > 600:
-        return 'المدة لازم تكون من 5 لـ 600 دقيقة'
+        return 'يجب أن تكون المدة بين 5 و600 دقيقة'
     return ''
 
 
@@ -401,7 +401,7 @@ def add_service():
         if error == '':
             run('INSERT INTO services (provider_id, name, name_en, price, duration) VALUES (?, ?, ?, ?, ?)',
                 (provider['id'], name, name_en, int(price), int(duration)))
-            flash('تم إضافة الخدمة', 'success')
+            flash('تمت إضافة الخدمة', 'success')
             return redirect('/dashboard')
     return render_template('service_form.html', title='إضافة خدمة', service=None, error=error)
 
@@ -439,7 +439,7 @@ def delete_service(service_id):
 
     booking = get_one('SELECT * FROM bookings WHERE service_id = ?', (service_id,))
     if booking is not None:
-        flash('مينفعش تحذف خدمة عليها حجوزات', 'danger')
+        flash('لا يمكن حذف خدمة مرتبطة بحجوزات', 'danger')
     else:
         run('DELETE FROM services WHERE id = ? AND provider_id = ?', (service_id, provider['id']))
         flash('تم حذف الخدمة', 'success')
@@ -450,18 +450,18 @@ def delete_service(service_id):
 
 def check_slot(provider_id, slot_id, date, start_time, end_time):
     if date == '' or start_time == '' or end_time == '':
-        return 'اكتب التاريخ والوقت'
+        return 'يرجى إدخال التاريخ والوقت'
     if end_time <= start_time:
-        return 'وقت النهاية لازم يكون بعد وقت البداية'
+        return 'يجب أن يكون وقت النهاية بعد وقت البداية'
     if date + ' ' + start_time <= time_now():
-        return 'الميعاد ده في الماضي'
+        return 'لا يمكن إضافة موعد في وقت سابق'
     # نشوف لو فيه ميعاد تاني في نفس الوقت
     other = get_one('''
         SELECT * FROM slots
         WHERE provider_id = ? AND id != ? AND date = ? AND start_time < ? AND end_time > ?
     ''', (provider_id, slot_id, date, end_time, start_time))
     if other is not None:
-        return 'فيه ميعاد تاني في نفس الوقت'
+        return 'يوجد موعد آخر في الوقت نفسه'
     return ''
 
 
@@ -480,9 +480,9 @@ def add_slot():
         if error == '':
             run('INSERT INTO slots (provider_id, date, start_time, end_time) VALUES (?, ?, ?, ?)',
                 (provider['id'], date, start_time, end_time))
-            flash('تم إضافة الميعاد', 'success')
+            flash('تمت إضافة الموعد', 'success')
             return redirect('/dashboard')
-    return render_template('slot_form.html', title='إضافة ميعاد', slot=None, error=error)
+    return render_template('slot_form.html', title='إضافة موعد', slot=None, error=error)
 
 
 @app.route('/slot/edit/<int:slot_id>', methods=['GET', 'POST'])
@@ -495,7 +495,7 @@ def edit_slot(slot_id):
         abort(404)
     booking = get_one('SELECT * FROM bookings WHERE slot_id = ?', (slot_id,))
     if booking is not None:
-        flash('مينفعش تعدل ميعاد عليه حجز', 'danger')
+        flash('لا يمكن تعديل موعد مرتبط بحجز', 'danger')
         return redirect('/dashboard')
 
     error = ''
@@ -507,9 +507,9 @@ def edit_slot(slot_id):
         if error == '':
             run('UPDATE slots SET date = ?, start_time = ?, end_time = ? WHERE id = ?',
                 (date, start_time, end_time, slot_id))
-            flash('تم تعديل الميعاد', 'success')
+            flash('تم تعديل الموعد', 'success')
             return redirect('/dashboard')
-    return render_template('slot_form.html', title='تعديل الميعاد', slot=slot, error=error)
+    return render_template('slot_form.html', title='تعديل الموعد', slot=slot, error=error)
 
 
 @app.route('/slot/delete/<int:slot_id>', methods=['POST'])
@@ -520,10 +520,10 @@ def delete_slot(slot_id):
 
     booking = get_one('SELECT * FROM bookings WHERE slot_id = ?', (slot_id,))
     if booking is not None:
-        flash('مينفعش تحذف ميعاد عليه حجز', 'danger')
+        flash('لا يمكن حذف موعد مرتبط بحجز', 'danger')
     else:
         run('DELETE FROM slots WHERE id = ? AND provider_id = ?', (slot_id, provider['id']))
-        flash('تم حذف الميعاد', 'success')
+        flash('تم حذف الموعد', 'success')
     return redirect('/dashboard')
 
 
@@ -553,11 +553,11 @@ def change_booking(booking_id, action):
     elif action == 'reject' and booking['status'] == 'pending':
         run("UPDATE bookings SET status = 'rejected' WHERE id = ?", (booking_id,))
         run('UPDATE slots SET is_booked = 0 WHERE id = ?', (booking['slot_id'],))
-        flash('تم رفض الحجز والميعاد رجع متاح', 'success')
+        flash('تم رفض الحجز وأصبح الموعد متاحًا', 'success')
     elif action == 'cancel' and booking['status'] == 'confirmed':
         run("UPDATE bookings SET status = 'cancelled' WHERE id = ?", (booking_id,))
         run('UPDATE slots SET is_booked = 0 WHERE id = ?', (booking['slot_id'],))
-        flash('تم إلغاء الحجز والميعاد رجع متاح', 'success')
+        flash('تم إلغاء الحجز وأصبح الموعد متاحًا', 'success')
     return redirect('/dashboard')
 
 

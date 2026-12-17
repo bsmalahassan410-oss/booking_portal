@@ -30,11 +30,11 @@
             {% if session.user_id %}
                 <a href="/dashboard" class="btn btn-light btn-sm">{{ t('لوحة التحكم') }}</a>
                 <form method="post" action="/logout">
-                    <button class="btn btn-outline-light btn-sm">{{ t('خروج') }}</button>
+                    <button class="btn btn-outline-light btn-sm">{{ t('تسجيل الخروج') }}</button>
                 </form>
             {% else %}
-                <a href="/login" class="btn btn-light btn-sm">{{ t('دخول أصحاب الخدمات') }}</a>
-                <a href="/register" class="btn btn-outline-light btn-sm">{{ t('حساب جديد') }}</a>
+                <a href="/login" class="btn btn-light btn-sm">{{ t('دخول مقدمي الخدمات') }}</a>
+                <a href="/register" class="btn btn-outline-light btn-sm">{{ t('إنشاء حساب') }}</a>
             {% endif %}
         </div>
     </div>
