@@ -1,0 +1,6 @@
+booking.db
+secret_key.txt
+uploads/*
+!uploads/.gitkeep
+__pycache__/
+venv/

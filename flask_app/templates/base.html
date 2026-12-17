@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+{% if session.lang == 'en' %}
+<html lang="en" dir="ltr">
+{% else %}
+<html lang="ar" dir="rtl">
+{% endif %}
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ t('بوابة الحجز الذكية') }}</title>
+    {% if session.lang == 'en' %}
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    {% else %}
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css">
+    {% endif %}
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<nav class="navbar mb-4">
+    <div class="container">
+        <a href="/" class="navbar-brand text-white fw-bold">{{ t('📅 بوابة الحجز الذكية') }}</a>
+        <div class="d-flex gap-2">
+            {% if session.lang == 'en' %}
+                <a href="/language/ar" class="btn btn-outline-light btn-sm">عربي</a>
+            {% else %}
+                <a href="/language/en" class="btn btn-outline-light btn-sm">English</a>
+            {% endif %}
+            {% if session.user_id %}
+                <a href="/dashboard" class="btn btn-light btn-sm">{{ t('لوحة التحكم') }}</a>
+                <form method="post" action="/logout">
+                    <button class="btn btn-outline-light btn-sm">{{ t('خروج') }}</button>
+                </form>
+            {% else %}
+                <a href="/login" class="btn btn-light btn-sm">{{ t('دخول أصحاب الخدمات') }}</a>
+                <a href="/register" class="btn btn-outline-light btn-sm">{{ t('حساب جديد') }}</a>
+            {% endif %}
+        </div>
+    </div>
+</nav>
+
+<div class="container pb-5">
+    {% for type, message in get_flashed_messages(with_categories=true) %}
+        <div class="alert alert-{{ type }}">{{ t(message) }}</div>
+    {% endfor %}
+
+    {% block content %}{% endblock %}
+</div>
+
+</body>
+</html>

@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="card mx-auto" style="max-width: 500px">
+    <div class="card-header"><h4>{{ t('بيانات النشاط والدفع') }}</h4></div>
+    <form method="post" class="p-4">
+        {% if error %}<div class="alert alert-danger">{{ t(error) }}</div>{% endif %}
+
+        <label class="form-label">{{ t('اسم النشاط (عربي)') }}</label>
+        <input type="text" name="business_name" value="{{ provider.business_name }}" class="form-control mb-3" required>
+
+        <label class="form-label">{{ t('اسم النشاط (إنجليزي - اختياري)') }}</label>
+        <input type="text" name="business_name_en" value="{{ provider.business_name_en or '' }}" class="form-control mb-3">
+
+        <label class="form-label">{{ t('وصف قصير (عربي)') }}</label>
+        <textarea name="bio" class="form-control mb-3">{{ provider.bio or '' }}</textarea>
+
+        <label class="form-label">{{ t('وصف قصير (إنجليزي - اختياري)') }}</label>
+        <textarea name="bio_en" class="form-control mb-3">{{ provider.bio_en or '' }}</textarea>
+
+        <label class="form-label">{{ t('رقم فودافون كاش') }}</label>
+        <input type="text" name="vodafone_cash" value="{{ provider.vodafone_cash or '' }}" class="form-control mb-3">
+
+        <label class="form-label">{{ t('عنوان إنستاباي') }}</label>
+        <input type="text" name="instapay" value="{{ provider.instapay or '' }}" class="form-control mb-3">
+
+        <label class="form-label">{{ t('رقم الواتساب') }}</label>
+        <input type="text" name="whatsapp" value="{{ provider.whatsapp or '' }}" class="form-control mb-3">
+
+        <p class="text-muted small">{{ t('لو سبت أرقام التحويل فاضية، العميل هيحجز من غير دفع') }}</p>
+        <button class="btn btn-main w-100 mb-2">{{ t('حفظ') }}</button>
+        <a href="/dashboard" class="btn btn-outline-secondary w-100">{{ t('رجوع') }}</a>
+    </form>
+</div>
+
+{% endblock %}

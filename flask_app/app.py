@@ -1,0 +1,508 @@
+import os
+import secrets
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from flask import Flask, abort, flash, redirect, render_template, request, send_from_directory, session
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from database import FOLDER, get_all, get_one, run
+from translations import ENGLISH
+
+app = Flask(__name__)
+app.secret_key = open(os.path.join(FOLDER, 'secret_key.txt')).read()
+app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024  # أقصى حجم للصورة 5 ميجا
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+
+UPLOADS = os.path.join(FOLDER, 'uploads')
+
+STATUS_NAMES = {
+    'pending': 'قيد المراجعة',
+    'confirmed': 'مؤكد',
+    'rejected': 'مرفوض',
+    'cancelled': 'ملغي',
+}
+
+
+# ---------- دوال مساعدة ----------
+
+# الوقت دلوقتي في مصر، مثلاً 2026-12-20 15:30
+def time_now():
+    return datetime.now(ZoneInfo('Africa/Cairo')).strftime('%Y-%m-%d %H:%M')
+
+
+# بترجع صاحب الخدمة اللي عامل تسجيل دخول
+def current_provider():
+    if 'user_id' not in session:
+        return None
+    return get_one('SELECT * FROM providers WHERE user_id = ?', (session['user_id'],))
+
+
+def phone_is_wrong(phone):
+    if len(phone) != 11 or not phone.isdigit() or not phone.startswith('01'):
+        return True
+    return False
+
+
+# ---------- اللغة ----------
+
+# بترجع الجملة بالإنجليزي لو المستخدم اختار إنجليزي
+@app.template_global()
+def t(text):
+    if session.get('lang') == 'en' and text in ENGLISH:
+        return ENGLISH[text]
+    return text
+
+
+# بترجع الاسم الإنجليزي لو اللغة إنجليزي، ولو مش مكتوب بترجع العربي
+@app.template_global()
+def choose(arabic, english):
+    if session.get('lang') == 'en' and english:
+        return english
+    return arabic or ''
+
+
+@app.route('/language/<lang>')
+def change_language(lang):
+    if lang == 'en':
+        session['lang'] = 'en'
+    else:
+        session['lang'] = 'ar'
+    return redirect(request.referrer or '/')
+
+
+# ---------- صفحات العميل ----------
+
+@app.route('/')
+def home():
+    search = request.args.get('search', '').strip()
+    word = '%' + search + '%'
+    providers = get_all('''
+        SELECT * FROM providers
+        WHERE business_name LIKE ? OR business_name_en LIKE ?
+        OR id IN (SELECT provider_id FROM services WHERE name LIKE ? OR name_en LIKE ?)
+        ORDER BY business_name
+    ''', (word, word, word, word))
+    return render_template('home.html', providers=providers, search=search)
+
+
+@app.route('/provider/<int:provider_id>')
+def provider_page(provider_id):
+    provider = get_one('SELECT * FROM providers WHERE id = ?', (provider_id,))
+    if provider is None:
+        abort(404)
+    services = get_all('SELECT * FROM services WHERE provider_id = ?', (provider_id,))
+    slots = get_all('''
+        SELECT * FROM slots
+        WHERE provider_id = ? AND date || ' ' || start_time > ?
+        ORDER BY date, start_time
+    ''', (provider_id, time_now()))
+    return render_template('provider.html', provider=provider, services=services, slots=slots)
+
+
+@app.route('/book/<int:slot_id>', methods=['GET', 'POST'])
+def book(slot_id):
+    slot = get_one('SELECT * FROM slots WHERE id = ?', (slot_id,))
+    if slot is None:
+        abort(404)
+    provider = get_one('SELECT * FROM providers WHERE id = ?', (slot['provider_id'],))
+    services = get_all('SELECT * FROM services WHERE provider_id = ?', (provider['id'],))
+
+    # منع الحجز المزدوج
+    if slot['is_booked'] == 1:
+        flash('الميعاد ده اتحجز خلاص، اختار ميعاد تاني', 'danger')
+        return redirect('/provider/' + str(provider['id']))
+
+    if slot['date'] + ' ' + slot['start_time'] <= time_now():
+        flash('الميعاد ده وقته عدى', 'danger')
+        return redirect('/provider/' + str(provider['id']))
+
+    # لو صاحب الخدمة كاتب رقم تحويل يبقى لازم إيصال
+    need_payment = False
+    if provider['vodafone_cash'] or provider['instapay']:
+        need_payment = True
+
+    error = ''
+    if request.method == 'POST':
+        name = request.form.get('name', '').strip()
+        phone = request.form.get('phone', '').strip()
+        service_id = request.form.get('service_id', '')
+        transfer_from = request.form.get('transfer_from', '').strip()
+        receipt = request.files.get('receipt')
+
+        service = get_one('SELECT * FROM services WHERE id = ? AND provider_id = ?',
+                          (service_id, provider['id']))
+
+        # نوع الصورة من آخر الاسم
+        file_type = ''
+        if receipt and '.' in receipt.filename:
+            file_type = receipt.filename.split('.')[-1].lower()
+
+        if service is None:
+            error = 'اختار الخدمة'
+        elif name == '':
+            error = 'اكتب اسمك'
+        elif phone_is_wrong(phone):
+            error = 'رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 01'
+        elif need_payment and transfer_from == '':
+            error = 'اكتب الرقم اللي حولت منه'
+        elif need_payment and file_type not in ['jpg', 'jpeg', 'png']:
+            error = 'ارفع صورة الإيصال (jpg أو png)'
+        else:
+            token = secrets.token_hex(16)  # كود سري للينك متابعة الحجز
+            file_name = ''
+            if need_payment:
+                file_name = token + '.' + file_type
+                receipt.save(os.path.join(UPLOADS, file_name))
+
+            run('UPDATE slots SET is_booked = 1 WHERE id = ?', (slot_id,))
+            run('''
+                INSERT INTO bookings (slot_id, service_id, customer_name, customer_phone,
+                                      amount, transfer_from, receipt, token, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (slot_id, service['id'], name, phone, service['price'],
+                  transfer_from, file_name, token, time_now()))
+            return redirect('/booking/' + token)
+
+    return render_template('book.html', slot=slot, provider=provider, services=services,
+                           need_payment=need_payment, error=error)
+
+
+@app.route('/booking/<token>')
+def booking_status(token):
+    booking = get_one('''
+        SELECT bookings.*, services.name AS service_name, services.name_en AS service_name_en,
+               slots.date, slots.start_time, slots.end_time, providers.id AS provider_id,
+               providers.business_name, providers.business_name_en, providers.whatsapp
+        FROM bookings
+        JOIN services ON bookings.service_id = services.id
+        JOIN slots ON bookings.slot_id = slots.id
+        JOIN providers ON slots.provider_id = providers.id
+        WHERE bookings.token = ?
+    ''', (token,))
+    if booking is None:
+        abort(404)
+    return render_template('status.html', booking=booking)
+
+
+# ---------- تسجيل حساب ودخول وخروج ----------
+
+@app.route('/register', methods=['GET', 'POST'])
+def register():
+    error = ''
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '')
+        business_name = request.form.get('business_name', '').strip()
+
+        old_user = get_one('SELECT * FROM users WHERE username = ?', (username,))
+        if username == '' or business_name == '':
+            error = 'اكتب كل البيانات'
+        elif len(password) < 8:
+            error = 'كلمة المرور لازم تكون 8 حروف على الأقل'
+        elif old_user is not None:
+            error = 'اسم المستخدم ده موجود قبل كده'
+        else:
+            user_id = run('INSERT INTO users (username, password) VALUES (?, ?)',
+                          (username, generate_password_hash(password)))
+            run('INSERT INTO providers (user_id, business_name) VALUES (?, ?)',
+                (user_id, business_name))
+            session['user_id'] = user_id
+            flash('تم إنشاء الحساب. ضيف خدماتك ومواعيدك', 'success')
+            return redirect('/dashboard')
+    return render_template('register.html', error=error)
+
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    error = ''
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip()
+        password = request.form.get('password', '')
+        user = get_one('SELECT * FROM users WHERE username = ?', (username,))
+        if user is not None and check_password_hash(user['password'], password):
+            session['user_id'] = user['id']
+            return redirect('/dashboard')
+        error = 'اسم المستخدم أو كلمة المرور غلط'
+    return render_template('login.html', error=error)
+
+
+@app.route('/logout', methods=['POST'])
+def logout():
+    session.pop('user_id', None)
+    return redirect('/')
+
+
+# ---------- لوحة التحكم ----------
+
+@app.route('/dashboard')
+def dashboard():
+    provider = current_provider()
+    if provider is None:
+        return redirect('/login')
+
+    services = get_all('SELECT * FROM services WHERE provider_id = ?', (provider['id'],))
+    slots = get_all('SELECT * FROM slots WHERE provider_id = ? ORDER BY date DESC, start_time DESC',
+                    (provider['id'],))
+
+    # البحث والفلترة في الحجوزات
+    search = request.args.get('search', '').strip()
+    status = request.args.get('status', '')
+    sql = '''
+        SELECT bookings.*, services.name AS service_name, services.name_en AS service_name_en,
+               slots.date, slots.start_time
+        FROM bookings
+        JOIN services ON bookings.service_id = services.id
+        JOIN slots ON bookings.slot_id = slots.id
+        WHERE slots.provider_id = ?
+        AND (customer_name LIKE ? OR customer_phone LIKE ?)
+    '''
+    values = [provider['id'], '%' + search + '%', '%' + search + '%']
+    if status != '':
+        sql = sql + ' AND bookings.status = ?'
+        values.append(status)
+    sql = sql + ' ORDER BY bookings.id DESC'
+    bookings = get_all(sql, values)
+
+    return render_template('dashboard.html', provider=provider, services=services, slots=slots,
+                           bookings=bookings, search=search, status=status,
+                           status_names=STATUS_NAMES, now=time_now())
+
+
+@app.route('/settings', methods=['GET', 'POST'])
+def settings():
+    provider = current_provider()
+    if provider is None:
+        return redirect('/login')
+
+    error = ''
+    if request.method == 'POST':
+        business_name = request.form.get('business_name', '').strip()
+        business_name_en = request.form.get('business_name_en', '').strip()
+        bio = request.form.get('bio', '').strip()
+        bio_en = request.form.get('bio_en', '').strip()
+        vodafone_cash = request.form.get('vodafone_cash', '').strip()
+        instapay = request.form.get('instapay', '').strip()
+        whatsapp = request.form.get('whatsapp', '').strip()
+
+        if business_name == '':
+            error = 'اكتب اسم النشاط'
+        elif vodafone_cash != '' and phone_is_wrong(vodafone_cash):
+            error = 'رقم فودافون كاش غلط'
+        elif whatsapp != '' and phone_is_wrong(whatsapp):
+            error = 'رقم الواتساب غلط'
+        else:
+            run('''
+                UPDATE providers
+                SET business_name = ?, business_name_en = ?, bio = ?, bio_en = ?,
+                    vodafone_cash = ?, instapay = ?, whatsapp = ?
+                WHERE id = ?
+            ''', (business_name, business_name_en, bio, bio_en,
+                  vodafone_cash, instapay, whatsapp, provider['id']))
+            flash('تم حفظ البيانات', 'success')
+            return redirect('/dashboard')
+    return render_template('settings.html', provider=provider, error=error)
+
+
+# ---------- الخدمات: إضافة وتعديل وحذف ----------
+
+def check_service(name, price, duration):
+    if name == '':
+        return 'اكتب اسم الخدمة'
+    if not price.isdigit():
+        return 'السعر لازم يكون رقم صحيح'
+    if not duration.isdigit() or int(duration) < 5 or int(duration) > 600:
+        return 'المدة لازم تكون من 5 لـ 600 دقيقة'
+    return ''
+
+
+@app.route('/service/add', methods=['GET', 'POST'])
+def add_service():
+    provider = current_provider()
+    if provider is None:
+        return redirect('/login')
+
+    error = ''
+    if request.method == 'POST':
+        name = request.form.get('name', '').strip()
+        name_en = request.form.get('name_en', '').strip()
+        price = request.form.get('price', '')
+        duration = request.form.get('duration', '')
+        error = check_service(name, price, duration)
+        if error == '':
+            run('INSERT INTO services (provider_id, name, name_en, price, duration) VALUES (?, ?, ?, ?, ?)',
+                (provider['id'], name, name_en, int(price), int(duration)))
+            flash('تم إضافة الخدمة', 'success')
+            return redirect('/dashboard')
+    return render_template('service_form.html', title='إضافة خدمة', service=None, error=error)
+
+
+@app.route('/service/edit/<int:service_id>', methods=['GET', 'POST'])
+def edit_service(service_id):
+    provider = current_provider()
+    if provider is None:
+        return redirect('/login')
+    service = get_one('SELECT * FROM services WHERE id = ? AND provider_id = ?',
+                      (service_id, provider['id']))
+    if service is None:
+        abort(404)
+
+    error = ''
+    if request.method == 'POST':
+        name = request.form.get('name', '').strip()
+        name_en = request.form.get('name_en', '').strip()
+        price = request.form.get('price', '')
+        duration = request.form.get('duration', '')
+        error = check_service(name, price, duration)
+        if error == '':
+            run('UPDATE services SET name = ?, name_en = ?, price = ?, duration = ? WHERE id = ?',
+                (name, name_en, int(price), int(duration), service_id))
+            flash('تم تعديل الخدمة', 'success')
+            return redirect('/dashboard')
+    return render_template('service_form.html', title='تعديل الخدمة', service=service, error=error)
+
+
+@app.route('/service/delete/<int:service_id>', methods=['POST'])
+def delete_service(service_id):
+    provider = current_provider()
+    if provider is None:
+        return redirect('/login')
+
+    booking = get_one('SELECT * FROM bookings WHERE service_id = ?', (service_id,))
+    if booking is not None:
+        flash('مينفعش تحذف خدمة عليها حجوزات', 'danger')
+    else:
+        run('DELETE FROM services WHERE id = ? AND provider_id = ?', (service_id, provider['id']))
+        flash('تم حذف الخدمة', 'success')
+    return redirect('/dashboard')
+
+
+# ---------- المواعيد: إضافة وتعديل وحذف ----------
+
+def check_slot(provider_id, slot_id, date, start_time, end_time):
+    if date == '' or start_time == '' or end_time == '':
+        return 'اكتب التاريخ والوقت'
+    if end_time <= start_time:
+        return 'وقت النهاية لازم يكون بعد وقت البداية'
+    if date + ' ' + start_time <= time_now():
+        return 'الميعاد ده في الماضي'
+    # نشوف لو فيه ميعاد تاني في نفس الوقت
+    other = get_one('''
+        SELECT * FROM slots
+        WHERE provider_id = ? AND id != ? AND date = ? AND start_time < ? AND end_time > ?
+    ''', (provider_id, slot_id, date, end_time, start_time))
+    if other is not None:
+        return 'فيه ميعاد تاني في نفس الوقت'
+    return ''
+
+
+@app.route('/slot/add', methods=['GET', 'POST'])
+def add_slot():
+    provider = current_provider()
+    if provider is None:
+        return redirect('/login')
+
+    error = ''
+    if request.method == 'POST':
+        date = request.form.get('date', '')
+        start_time = request.form.get('start_time', '')
+        end_time = request.form.get('end_time', '')
+        error = check_slot(provider['id'], 0, date, start_time, end_time)
+        if error == '':
+            run('INSERT INTO slots (provider_id, date, start_time, end_time) VALUES (?, ?, ?, ?)',
+                (provider['id'], date, start_time, end_time))
+            flash('تم إضافة الميعاد', 'success')
+            return redirect('/dashboard')
+    return render_template('slot_form.html', title='إضافة ميعاد', slot=None, error=error)
+
+
+@app.route('/slot/edit/<int:slot_id>', methods=['GET', 'POST'])
+def edit_slot(slot_id):
+    provider = current_provider()
+    if provider is None:
+        return redirect('/login')
+    slot = get_one('SELECT * FROM slots WHERE id = ? AND provider_id = ?', (slot_id, provider['id']))
+    if slot is None:
+        abort(404)
+    booking = get_one('SELECT * FROM bookings WHERE slot_id = ?', (slot_id,))
+    if booking is not None:
+        flash('مينفعش تعدل ميعاد عليه حجز', 'danger')
+        return redirect('/dashboard')
+
+    error = ''
+    if request.method == 'POST':
+        date = request.form.get('date', '')
+        start_time = request.form.get('start_time', '')
+        end_time = request.form.get('end_time', '')
+        error = check_slot(provider['id'], slot_id, date, start_time, end_time)
+        if error == '':
+            run('UPDATE slots SET date = ?, start_time = ?, end_time = ? WHERE id = ?',
+                (date, start_time, end_time, slot_id))
+            flash('تم تعديل الميعاد', 'success')
+            return redirect('/dashboard')
+    return render_template('slot_form.html', title='تعديل الميعاد', slot=slot, error=error)
+
+
+@app.route('/slot/delete/<int:slot_id>', methods=['POST'])
+def delete_slot(slot_id):
+    provider = current_provider()
+    if provider is None:
+        return redirect('/login')
+
+    booking = get_one('SELECT * FROM bookings WHERE slot_id = ?', (slot_id,))
+    if booking is not None:
+        flash('مينفعش تحذف ميعاد عليه حجز', 'danger')
+    else:
+        run('DELETE FROM slots WHERE id = ? AND provider_id = ?', (slot_id, provider['id']))
+        flash('تم حذف الميعاد', 'success')
+    return redirect('/dashboard')
+
+
+# ---------- الحجوزات: تأكيد ورفض وإلغاء ----------
+
+# بترجع الحجز لو تبع صاحب الخدمة ده بس
+def get_my_booking(booking_id, provider_id):
+    return get_one('''
+        SELECT bookings.* FROM bookings
+        JOIN slots ON bookings.slot_id = slots.id
+        WHERE bookings.id = ? AND slots.provider_id = ?
+    ''', (booking_id, provider_id))
+
+
+@app.route('/booking/<int:booking_id>/<action>', methods=['POST'])
+def change_booking(booking_id, action):
+    provider = current_provider()
+    if provider is None:
+        return redirect('/login')
+    booking = get_my_booking(booking_id, provider['id'])
+    if booking is None:
+        abort(404)
+
+    if action == 'confirm' and booking['status'] == 'pending':
+        run("UPDATE bookings SET status = 'confirmed' WHERE id = ?", (booking_id,))
+        flash('تم تأكيد الحجز', 'success')
+    elif action == 'reject' and booking['status'] == 'pending':
+        run("UPDATE bookings SET status = 'rejected' WHERE id = ?", (booking_id,))
+        run('UPDATE slots SET is_booked = 0 WHERE id = ?', (booking['slot_id'],))
+        flash('تم رفض الحجز والميعاد رجع متاح', 'success')
+    elif action == 'cancel' and booking['status'] == 'confirmed':
+        run("UPDATE bookings SET status = 'cancelled' WHERE id = ?", (booking_id,))
+        run('UPDATE slots SET is_booked = 0 WHERE id = ?', (booking['slot_id'],))
+        flash('تم إلغاء الحجز والميعاد رجع متاح', 'success')
+    return redirect('/dashboard')
+
+
+# صورة الإيصال لصاحب الخدمة بس
+@app.route('/receipt/<int:booking_id>')
+def receipt(booking_id):
+    provider = current_provider()
+    if provider is None:
+        return redirect('/login')
+    booking = get_my_booking(booking_id, provider['id'])
+    if booking is None or not booking['receipt']:
+        abort(404)
+    return send_from_directory(UPLOADS, booking['receipt'])
+
+
+if __name__ == '__main__':
+    app.run(debug=True)

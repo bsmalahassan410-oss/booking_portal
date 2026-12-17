@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>{{ t('لوحة التحكم -') }} {{ choose(provider.business_name, provider.business_name_en) }}</h2>
+    <a href="/settings" class="btn btn-outline-secondary">{{ t('⚙️ بيانات النشاط والدفع') }}</a>
+</div>
+
+<div class="card p-3 mb-3">
+    <b>{{ t('🔗 لينك الحجز اللي تبعته لعملائك:') }}</b>
+    <a href="/provider/{{ provider.id }}">{{ request.host_url }}provider/{{ provider.id }}</a>
+</div>
+
+<div class="card p-3 mb-3" id="bookings">
+    <h4>{{ t('الحجوزات') }}</h4>
+    <form method="get" action="/dashboard" class="d-flex gap-2 mb-3">
+        <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="{{ t('ابحث باسم العميل أو رقم الموبايل') }}">
+        <select name="status" class="form-select" style="max-width: 180px">
+            <option value="">{{ t('كل الحجوزات') }}</option>
+            {% for key, name in status_names.items() %}
+            <option value="{{ key }}" {% if status == key %}selected{% endif %}>{{ t(name) }}</option>
+            {% endfor %}
+        </select>
+        <button class="btn btn-main">{{ t('بحث') }}</button>
+    </form>
+
+    <div class="table-responsive">
+    <table class="table align-middle">
+        <tr>
+            <th>{{ t('رقم') }}</th><th>{{ t('العميل') }}</th><th>{{ t('الموبايل') }}</th><th>{{ t('الخدمة') }}</th><th>{{ t('الميعاد') }}</th><th>{{ t('الدفع') }}</th><th>{{ t('الحالة') }}</th><th>{{ t('إجراء') }}</th>
+        </tr>
+        {% for booking in bookings %}
+        <tr>
+            <td>{{ booking.id }}</td>
+            <td>{{ booking.customer_name }}</td>
+            <td><a href="https://wa.me/2{{ booking.customer_phone }}" target="_blank">{{ booking.customer_phone }}</a></td>
+            <td>{{ choose(booking.service_name, booking.service_name_en) }}</td>
+            <td>{{ booking.date }}<br>{{ booking.start_time }}</td>
+            <td>
+                {{ booking.amount }} {{ t('جنيه') }}
+                {% if booking.receipt %}
+                <br>{{ t('من') }} {{ booking.transfer_from }}
+                <br><a href="/receipt/{{ booking.id }}" target="_blank">{{ t('عرض الإيصال') }}</a>
+                {% endif %}
+            </td>
+            <td>{{ t(status_names[booking.status]) }}</td>
+            <td>
+                {% if booking.status == 'pending' %}
+                <form method="post" action="/booking/{{ booking.id }}/confirm" class="d-inline">
+                    <button class="btn btn-success btn-sm">{{ t('تأكيد') }}</button>
+                </form>
+                <form method="post" action="/booking/{{ booking.id }}/reject" class="d-inline">
+                    <button class="btn btn-danger btn-sm" onclick="return confirm('{{ t('ترفض الحجز؟') }}')">{{ t('رفض') }}</button>
+                </form>
+                {% elif booking.status == 'confirmed' %}
+                <form method="post" action="/booking/{{ booking.id }}/cancel" class="d-inline">
+                    <button class="btn btn-outline-danger btn-sm" onclick="return confirm('{{ t('تلغي الحجز؟') }}')">{{ t('إلغاء') }}</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted">{{ t('مفيش حجوزات') }}</td></tr>
+        {% endfor %}
+    </table>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6 mb-3">
+        <div class="card p-3" id="services">
+            <div class="d-flex justify-content-between">
+                <h4>{{ t('الخدمات') }}</h4>
+                <a href="/service/add" class="btn btn-main btn-sm">{{ t('+ إضافة خدمة') }}</a>
+            </div>
+            <table class="table align-middle">
+                {% for service in services %}
+                <tr>
+                    <td>{{ choose(service.name, service.name_en) }}</td>
+                    <td>{{ service.price }} {{ t('جنيه') }}</td>
+                    <td>{{ service.duration }} {{ t('دقيقة') }}</td>
+                    <td class="text-end">
+                        <a href="/service/edit/{{ service.id }}" class="btn btn-outline-secondary btn-sm">{{ t('تعديل') }}</a>
+                        <form method="post" action="/service/delete/{{ service.id }}" class="d-inline">
+                            <button class="btn btn-outline-danger btn-sm" onclick="return confirm('{{ t('هل تريد الحذف؟') }}')">{{ t('حذف') }}</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+    </div>
+
+    <div class="col-md-6 mb-3">
+        <div class="card p-3" id="slots">
+            <div class="d-flex justify-content-between">
+                <h4>{{ t('المواعيد') }}</h4>
+                <a href="/slot/add" class="btn btn-main btn-sm">{{ t('+ إضافة ميعاد') }}</a>
+            </div>
+            <table class="table align-middle">
+                {% for slot in slots %}
+                <tr>
+                    <td>{{ slot.date }}</td>
+                    <td>{{ slot.start_time }} - {{ slot.end_time }}</td>
+                    <td>
+                        {% if slot.is_booked %}{{ t('محجوز') }}
+                        {% elif slot.date + ' ' + slot.start_time < now %}{{ t('انتهى') }}
+                        {% else %}{{ t('متاح') }}{% endif %}
+                    </td>
+                    <td class="text-end">
+                        {% if not slot.is_booked %}
+                        <a href="/slot/edit/{{ slot.id }}" class="btn btn-outline-secondary btn-sm">{{ t('تعديل') }}</a>
+                        <form method="post" action="/slot/delete/{{ slot.id }}" class="d-inline">
+                            <button class="btn btn-outline-danger btn-sm" onclick="return confirm('{{ t('هل تريد الحذف؟') }}')">{{ t('حذف') }}</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </table>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

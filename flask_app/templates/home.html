@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="text-center mb-4">
+    <h1>{{ t('بوابة الحجز الذكية') }}</h1>
+    <p class="text-muted">{{ t('اختار صاحب الخدمة، وشوف المواعيد المتاحة، واحجز من غير ما تعمل حساب') }}</p>
+</div>
+
+<form method="get" action="/" class="d-flex gap-2 mx-auto mb-4" style="max-width: 500px">
+    <input type="text" name="search" value="{{ search }}" class="form-control" placeholder="{{ t('ابحث باسم صاحب الخدمة أو الخدمة') }}">
+    <button class="btn btn-main">{{ t('بحث') }}</button>
+</form>
+
+<div class="row justify-content-center">
+    {% for provider in providers %}
+    <div class="col-md-4 mb-3">
+        <div class="card p-3 h-100">
+            <h4>{{ choose(provider.business_name, provider.business_name_en) }}</h4>
+            <p class="text-muted">{{ choose(provider.bio, provider.bio_en) }}</p>
+            <a href="/provider/{{ provider.id }}" class="btn btn-main mt-auto">{{ t('احجز الآن') }}</a>
+        </div>
+    </div>
+    {% else %}
+    <p class="text-center text-muted">{{ t('مفيش نتائج') }}</p>
+    {% endfor %}
+</div>
+
+{% endblock %}

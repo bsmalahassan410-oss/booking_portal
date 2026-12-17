@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="card mx-auto" style="max-width: 400px">
+    <div class="card-header"><h4>{{ t('تسجيل الدخول') }}</h4></div>
+    <form method="post" class="p-4">
+        {% if error %}<div class="alert alert-danger">{{ t(error) }}</div>{% endif %}
+
+        <label class="form-label">{{ t('اسم المستخدم') }}</label>
+        <input type="text" name="username" class="form-control mb-3" required>
+
+        <label class="form-label">{{ t('كلمة المرور') }}</label>
+        <input type="password" name="password" class="form-control mb-3" required>
+
+        <button class="btn btn-main w-100">{{ t('دخول') }}</button>
+        <p class="text-center mt-3">{{ t('معندكش حساب؟') }} <a href="/register">{{ t('اعمل حساب جديد') }}</a></p>
+    </form>
+</div>
+
+{% endblock %}

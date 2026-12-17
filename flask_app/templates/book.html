@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="card mx-auto" style="max-width: 500px">
+    <div class="card-header"><h4>{{ t('حجز ميعاد') }}</h4></div>
+    <div class="p-4">
+        <div class="alert alert-info text-center">
+            {{ choose(provider.business_name, provider.business_name_en) }}<br>
+            📅 {{ slot.date }} {{ t('- ⏰ من') }} {{ slot.start_time }} {{ t('إلى') }} {{ slot.end_time }}
+        </div>
+
+        {% if error %}<div class="alert alert-danger">{{ t(error) }}</div>{% endif %}
+
+        <form method="post" enctype="multipart/form-data">
+            <label class="form-label">{{ t('الخدمة') }}</label>
+            <select name="service_id" class="form-select mb-3" required>
+                <option value="">{{ t('اختار الخدمة') }}</option>
+                {% for service in services %}
+                <option value="{{ service.id }}" {% if request.form.service_id == service.id|string %}selected{% endif %}>
+                    {{ choose(service.name, service.name_en) }} ({{ service.price }} {{ t('جنيه)') }}
+                </option>
+                {% endfor %}
+            </select>
+
+            <label class="form-label">{{ t('الاسم') }}</label>
+            <input type="text" name="name" value="{{ request.form.name }}" class="form-control mb-3" required>
+
+            <label class="form-label">{{ t('رقم الموبايل') }}</label>
+            <input type="text" name="phone" value="{{ request.form.phone }}" class="form-control mb-3" placeholder="01000000000" required>
+
+            {% if need_payment %}
+            <div class="alert alert-warning">
+                <b>{{ t('حوّل سعر الخدمة على:') }}</b><br>
+                {% if provider.vodafone_cash %}{{ t('فودافون كاش:') }} <b>{{ provider.vodafone_cash }}</b><br>{% endif %}
+                {% if provider.instapay %}{{ t('إنستاباي:') }} <b>{{ provider.instapay }}</b>{% endif %}
+            </div>
+
+            <label class="form-label">{{ t('الرقم أو العنوان اللي حولت منه') }}</label>
+            <input type="text" name="transfer_from" value="{{ request.form.transfer_from }}" class="form-control mb-3" required>
+
+            <label class="form-label">{{ t('صورة إيصال التحويل') }}</label>
+            <input type="file" name="receipt" accept=".jpg,.jpeg,.png" class="form-control mb-3" required>
+            {% endif %}
+
+            <button class="btn btn-main w-100">{{ t('تأكيد الحجز') }}</button>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

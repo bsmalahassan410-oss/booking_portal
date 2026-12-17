@@ -1,0 +1,41 @@
+body {
+    background-color: #f5f7f6;
+    font-family: 'Cairo', sans-serif;
+}
+
+.navbar, .card-header {
+    background-color: #00796b;
+    color: white;
+}
+
+.card {
+    border: none;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    overflow: hidden;
+}
+
+.btn-main {
+    background-color: #00796b;
+    color: white;
+}
+
+.btn-main:hover {
+    background-color: #00594f;
+    color: white;
+}
+
+h1, h2, h3, h4 {
+    color: #00796b;
+}
+
+.card-header h4 {
+    color: white;
+    margin: 5px;
+    text-align: center;
+}
+
+.booked {
+    background-color: #eeeeee;
+    color: #777777;
+}

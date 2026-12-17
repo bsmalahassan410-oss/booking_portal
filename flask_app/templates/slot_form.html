@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="card mx-auto" style="max-width: 500px">
+    <div class="card-header"><h4>{{ t(title) }}</h4></div>
+    <form method="post" class="p-4">
+        {% if error %}<div class="alert alert-danger">{{ t(error) }}</div>{% endif %}
+
+        <label class="form-label">{{ t('التاريخ') }}</label>
+        <input type="date" name="date" value="{{ request.form.date or slot.date }}" class="form-control mb-3" required>
+
+        <label class="form-label">{{ t('وقت البداية') }}</label>
+        <input type="time" name="start_time" value="{{ request.form.start_time or slot.start_time }}" class="form-control mb-3" required>
+
+        <label class="form-label">{{ t('وقت النهاية') }}</label>
+        <input type="time" name="end_time" value="{{ request.form.end_time or slot.end_time }}" class="form-control mb-3" required>
+
+        <button class="btn btn-main w-100 mb-2">{{ t('حفظ') }}</button>
+        <a href="/dashboard" class="btn btn-outline-secondary w-100">{{ t('رجوع') }}</a>
+    </form>
+</div>
+
+{% endblock %}

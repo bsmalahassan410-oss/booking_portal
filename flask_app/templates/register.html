@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="card mx-auto" style="max-width: 400px">
+    <div class="card-header"><h4>{{ t('حساب جديد لصاحب خدمة') }}</h4></div>
+    <form method="post" class="p-4">
+        {% if error %}<div class="alert alert-danger">{{ t(error) }}</div>{% endif %}
+
+        <label class="form-label">{{ t('اسم النشاط (اللي هيظهر للعملاء)') }}</label>
+        <input type="text" name="business_name" value="{{ request.form.business_name }}" class="form-control mb-3" required>
+
+        <label class="form-label">{{ t('اسم المستخدم') }}</label>
+        <input type="text" name="username" value="{{ request.form.username }}" class="form-control mb-3" required>
+
+        <label class="form-label">{{ t('كلمة المرور (8 حروف على الأقل)') }}</label>
+        <input type="password" name="password" class="form-control mb-3" required>
+
+        <button class="btn btn-main w-100">{{ t('إنشاء الحساب') }}</button>
+    </form>
+</div>
+
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="card mx-auto" style="max-width: 500px">
+    <div class="card-header"><h4>{{ t(title) }}</h4></div>
+    <form method="post" class="p-4">
+        {% if error %}<div class="alert alert-danger">{{ t(error) }}</div>{% endif %}
+
+        <label class="form-label">{{ t('اسم الخدمة (عربي)') }}</label>
+        <input type="text" name="name" value="{{ request.form.name or service.name }}" class="form-control mb-3" required>
+
+        <label class="form-label">{{ t('اسم الخدمة (إنجليزي - اختياري)') }}</label>
+        <input type="text" name="name_en" value="{{ request.form.name_en or service.name_en or '' }}" class="form-control mb-3">
+
+        <label class="form-label">{{ t('السعر (جنيه)') }}</label>
+        <input type="number" name="price" value="{{ request.form.price or service.price }}" class="form-control mb-3" min="0" required>
+
+        <label class="form-label">{{ t('المدة (بالدقائق)') }}</label>
+        <input type="number" name="duration" value="{{ request.form.duration or service.duration }}" class="form-control mb-3" min="5" max="600" required>
+
+        <button class="btn btn-main w-100 mb-2">{{ t('حفظ') }}</button>
+        <a href="/dashboard" class="btn btn-outline-secondary w-100">{{ t('رجوع') }}</a>
+    </form>
+</div>
+
+{% endblock %}

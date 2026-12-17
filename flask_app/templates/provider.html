@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="text-center mb-4">
+    <h1>{{ choose(provider.business_name, provider.business_name_en) }}</h1>
+    <p class="text-muted">{{ choose(provider.bio, provider.bio_en) }}</p>
+</div>
+
+<div class="row">
+    <div class="col-md-4 mb-3">
+        <div class="card p-3">
+            <h4>{{ t('الخدمات') }}</h4>
+            {% for service in services %}
+            <div class="border-bottom py-2">
+                <b>{{ choose(service.name, service.name_en) }}</b><br>
+                <span class="text-muted">{{ service.price }} {{ t('جنيه -') }} {{ service.duration }} {{ t('دقيقة') }}</span>
+            </div>
+            {% else %}
+            <p class="text-muted">{{ t('لسه مفيش خدمات') }}</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-md-8">
+        <div class="card p-3">
+            <h4>{{ t('المواعيد') }}</h4>
+            <div class="row">
+                {% for slot in slots %}
+                <div class="col-md-4 col-6 mb-3">
+                    <div class="border rounded p-2 text-center {% if slot.is_booked %}booked{% endif %}">
+                        <b>{{ slot.date }}</b><br>
+                        {{ t('من') }} {{ slot.start_time }} {{ t('إلى') }} {{ slot.end_time }}<br>
+                        {% if slot.is_booked %}
+                            <span>{{ t('🔒 محجوز') }}</span>
+                        {% else %}
+                            <a href="/book/{{ slot.id }}" class="btn btn-main btn-sm mt-1">{{ t('احجز') }}</a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% else %}
+                <p class="text-muted">{{ t('مفيش مواعيد متاحة دلوقتي') }}</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if provider.whatsapp %}
+<p class="text-center mt-3">
+    <a href="https://wa.me/2{{ provider.whatsapp }}" target="_blank" class="btn btn-success">{{ t('💬 مساعدة على واتساب') }}</a>
+</p>
+{% endif %}
+
+{% endblock %}
